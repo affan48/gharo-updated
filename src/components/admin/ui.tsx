@@ -304,7 +304,8 @@ export type FieldSpec =
   | { name: string; label: string; type: "geo"; hint?: string; span?: 1 | 2; center?: [number, number] }
   | { name: string; label: string; type: "heading"; hint?: string }
   | { name: string; label: string; type: "richtext"; hint?: string; span?: 1 | 2 }
-  | { name: string; label: string; type: "location"; latName: string; lngName: string; hint?: string; span?: 1 | 2 };
+  | { name: string; label: string; type: "location"; latName: string; lngName: string; hint?: string; span?: 1 | 2 }
+  | { name: string; label: string; type: "gallery"; hint?: string; span?: 1 | 2 };
 
 export const getPath = (o: unknown, path: string): unknown => path.split(".").reduce<unknown>((a, k) => (a && typeof a === "object" ? (a as Record<string, unknown>)[k] : undefined), o);
 export function setPath<T extends object>(o: T, path: string, v: unknown): T {
@@ -336,7 +337,7 @@ export function Fields({ specs, value, onChange, errors = {} }: { specs: FieldSp
         const v = getPath(value, f.name);
         const set = (nv: unknown) => onChange(setPath(value, f.name, nv));
         const id = `f-${f.name}`;
-        const span = f.span === 1 ? "" : f.type === "textarea" || f.type === "richtext" || f.type === "location" || f.type === "objectList" || f.type === "mediaList" || f.type === "geo" || f.span === 2 ? "md:col-span-2" : "";
+        const span = f.span === 1 ? "" : f.type === "textarea" || f.type === "richtext" || f.type === "location" || f.type === "gallery" || f.type === "objectList" || f.type === "mediaList" || f.type === "geo" || f.span === 2 ? "md:col-span-2" : "";
         return (
           <div key={f.name} className={span}>
             {f.type !== "toggle" && (
@@ -374,6 +375,7 @@ export function Fields({ specs, value, onChange, errors = {} }: { specs: FieldSp
             )}
             {f.type === "media" && <MediaPicker id={id} value={String(v ?? "")} onChange={set} accept={f.accept ?? "image"} />}
             {f.type === "mediaList" && <MediaList value={(v as string[]) ?? []} onChange={set} />}
+            {f.type === "gallery" && <GalleryEditor value={((v as unknown[]) ?? []).map((g) => (typeof g === "string" ? { url: g, alt: "" } : (g as { url: string; alt: string })))} onChange={set} />}
             {f.type === "stringList" && <StringList value={(v as string[]) ?? []} onChange={set} max={f.max} />}
             {f.type === "objectList" && <ObjectList spec={f} value={(v as Record<string, unknown>[]) ?? []} onChange={set} />}
             {f.type === "geo" && <GeoEditor value={(v as [number, number][] | null) ?? null} onChange={set} center={f.center} />}
@@ -405,6 +407,59 @@ function MediaList({ value, onChange }: { value: string[]; onChange: (v: string[
         ))}
       </div>
       <MediaPicker value="" onChange={(u) => u && onChange([...value, u])} accept="image" buttonLabel="Add image" />
+    </div>
+  );
+}
+
+/** Property gallery: preview, alt text, reorder, replace, remove; add via upload or the media library. */
+function GalleryEditor({ value, onChange }: { value: { url: string; alt: string }[]; onChange: (v: { url: string; alt: string }[]) => void }) {
+  const move = (i: number, d: -1 | 1) => {
+    const j = i + d;
+    if (j < 0 || j >= value.length) return;
+    const next = [...value];
+    [next[i], next[j]] = [next[j], next[i]];
+    onChange(next);
+  };
+  return (
+    <div className="space-y-3">
+      {value.length > 0 && (
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {value.map((g, i) => (
+            <li key={g.url + i} className="overflow-hidden rounded-md border border-slate-200 bg-white">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={g.url} alt="" className="aspect-[4/3] w-full bg-slate-100 object-cover" />
+              <div className="space-y-2 p-2">
+                <input
+                  value={g.alt}
+                  onChange={(e) => onChange(value.map((x, j) => (j === i ? { ...x, alt: e.target.value } : x)))}
+                  placeholder="Alt text (describe the image)"
+                  aria-label={`Alt text for image ${i + 1}`}
+                  maxLength={300}
+                  className={cx(inputCls, "h-8 py-1 text-xs")}
+                />
+                <div className="flex items-center justify-between gap-1 text-xs">
+                  <span className="flex gap-1">
+                    <Button type="button" size="sm" variant="ghost" onClick={() => move(i, -1)} disabled={i === 0} aria-label={`Move image ${i + 1} earlier`}>
+                      ←
+                    </Button>
+                    <Button type="button" size="sm" variant="ghost" onClick={() => move(i, 1)} disabled={i === value.length - 1} aria-label={`Move image ${i + 1} later`}>
+                      →
+                    </Button>
+                  </span>
+                  <span className="text-slate-400">{i + 1}</span>
+                  <span className="flex items-center gap-1">
+                    <MediaPicker value="" onChange={(u) => u && onChange(value.map((x, j) => (j === i ? { ...x, url: u } : x)))} accept="image" buttonLabel="Replace" />
+                    <Button type="button" size="sm" variant="ghost" onClick={() => onChange(value.filter((_, j) => j !== i))} aria-label={`Remove image ${i + 1}`}>
+                      <span className="text-red-600">✕</span>
+                    </Button>
+                  </span>
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      <MediaPicker value="" onChange={(u) => u && onChange([...value, { url: u, alt: "" }])} accept="image" buttonLabel="Add gallery image (upload or library)" />
     </div>
   );
 }

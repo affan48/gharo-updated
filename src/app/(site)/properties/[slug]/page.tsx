@@ -5,6 +5,7 @@ import Gallery from "@/components/properties/Gallery";
 import PropertyCard from "@/components/properties/PropertyCard";
 import PropertyLocation from "@/components/gmap/PropertyLocation";
 import LandCuttingLazy from "@/components/land/LandCuttingLazy";
+import { LocationActions } from "@/components/gmap/shared";
 import MagneticButton from "@/components/ui/MagneticButton";
 import { DemoBadge, Eyebrow, Reveal, RevealText } from "@/components/ui/Reveal";
 import { corridor } from "@/data/geo";
@@ -15,7 +16,6 @@ import { formatCoord, haversineKm } from "@/lib/geo";
 import { seoSchema } from "@/lib/content/schema";
 import { pageMetadata, SITE_URL } from "@/lib/seo";
 import { AREA_UNIT_LABEL } from "@/lib/units";
-import type { LandProject } from "@/data/types";
 
 type Params = { slug: string };
 
@@ -49,35 +49,9 @@ function distanceToCorridorKm(lng: number, lat: number) {
   return best;
 }
 
-/** When a listing has a boundary but no land project, show it as a single (provenance-labelled) parcel. */
-function singleParcelProject(p: PropertyFull): LandProject | null {
-  if (!p.parcel) return null;
-  const prov = p.boundaryProvenance ?? (p.parcel.surveyed ? "survey-provided" : "illustrative");
-  return {
-    id: `prop-${p.slug}`,
-    slug: p.slug,
-    name: p.title,
-    propertySlug: p.slug,
-    provenance: prov,
-    boundary: p.parcel.polygon,
-    center: [p.lng, p.lat],
-    camera: { zoom: p.areaAcres > 20 ? 15 : 16, pitch: 45, bearing: -10 },
-    isDemo: p.isDemo,
-    parcels: [
-      {
-        id: `${p.slug}-1`,
-        plotNumber: "1",
-        ring: p.parcel.polygon,
-        areaSqm: p.areaAcres * 4046.8564,
-        dimensions: "",
-        category: p.category,
-        price: p.price,
-        availability: p.availability,
-        roadFrontage: p.roadAccess ?? "",
-        documentationStatus: p.documentation.status,
-      },
-    ],
-  };
+/** Coordinates are usable only when finite, in range and not the 0,0 "unset" default. */
+function hasCoords(lat: number, lng: number) {
+  return Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && !(lat === 0 && lng === 0);
 }
 
 export default async function PropertyPage({ params }: { params: Promise<Params> }) {
@@ -91,10 +65,12 @@ export default async function PropertyPage({ params }: { params: Promise<Params>
   const [all, locations, project, settings] = await Promise.all([getProperties(), getLocations(), getLandProjectForProperty(p.slug), getSettings()]);
   const primary = locations.find((l) => l.id === settings.map.primaryLocationId) ?? locations.find((l) => l.isBrand) ?? locations[0];
   const loc = locations.find((l) => l.id === p.locationId);
-  const land = project ?? singleParcelProject(p);
-  const toCorridor = distanceToCorridorKm(p.lng, p.lat);
+  // land cutting explorer only when the property has a real land project with plots — never fabricated
+  const land = project && project.parcels.length > 0 ? project : null;
+  const located = hasCoords(p.lat, p.lng);
+  const toCorridor = located ? distanceToCorridorKm(p.lng, p.lat) : null;
   const nearby = locations
-    .filter((l) => ["karachi", "port-qasim", "dhabeji", "gharo", "thatta"].includes(l.id) && l.id !== p.locationId)
+    .filter((l) => located && ["karachi", "port-qasim", "dhabeji", "gharo", "thatta"].includes(l.id) && l.id !== p.locationId)
     .map((l) => ({ l, km: haversineKm([p.lng, p.lat], [l.lng, l.lat]) }))
     .sort((a, b) => a.km - b.km)
     .slice(0, 4);
@@ -108,15 +84,15 @@ export default async function PropertyPage({ params }: { params: Promise<Params>
     description: p.summary,
     url: `${SITE_URL}/properties/${p.slug}`,
     image: p.images.map((i) => (i.startsWith("http") ? i : `${SITE_URL}${i}`)),
-    geo: { "@type": "GeoCoordinates", latitude: p.lat, longitude: p.lng },
-    address: { "@type": "PostalAddress", addressLocality: p.locality, addressRegion: "Sindh", addressCountry: "PK" },
+    ...(located ? { geo: { "@type": "GeoCoordinates", latitude: p.lat, longitude: p.lng } } : {}),
+    address: { "@type": "PostalAddress", ...(p.address ? { streetAddress: p.address } : {}), addressLocality: p.locality, addressRegion: "Sindh", addressCountry: "PK" },
   };
 
   return (
     <article>
       {jsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />}
       <div className="relative">
-        <Gallery images={p.images} title={p.title} />
+        <Gallery images={p.images} alts={p.imageAlts} title={p.title} />
         <div className="pad-x pointer-events-none absolute inset-x-0 bottom-24 md:bottom-16">
           <div className="flex flex-wrap items-center gap-3">
             {p.isDemo && <DemoBadge />}
@@ -126,7 +102,8 @@ export default async function PropertyPage({ params }: { params: Promise<Params>
           </div>
           <RevealText as="h1" waitForIntro className="t-hero mt-5 max-w-5xl md:mt-6" lines={[p.title]} />
           <p className="t-coord mt-4 text-mist">
-            {p.locality} · {formatCoord(p.lng, p.lat)}
+            {p.locality}
+            {located && <> · {formatCoord(p.lng, p.lat)}</>}
           </p>
         </div>
       </div>
@@ -209,48 +186,80 @@ export default async function PropertyPage({ params }: { params: Promise<Params>
         </section>
       )}
 
-      <section className="pad-x grid grid-cols-12 gap-y-10 pb-16 md:pb-20" aria-labelledby="loc-h">
-        <div className="col-span-12 lg:col-span-4">
+      <section className="pad-x grid grid-cols-12 gap-y-10 border-t hairline py-16 md:py-20" aria-labelledby="loc-h">
+        <div className="col-span-12 lg:col-span-5">
           <Eyebrow>Location &amp; connectivity</Eyebrow>
           <h2 id="loc-h" className="t-sub mt-6">
             {p.locality}
           </h2>
-          <dl className="mt-8 space-y-4 text-sm">
-            <div className="flex justify-between gap-4 border-b hairline pb-3">
-              <dt className="text-mist">To mapped N-5 alignment</dt>
-              <dd className="text-right">≈ {toCorridor.toFixed(1)} km (straight-line)</dd>
-            </div>
-            {loc?.roadDistanceKm != null && primary && loc.id !== primary.id && (
-              <div className="flex justify-between gap-4 border-b hairline pb-3">
-                <dt className="text-mist">
-                  {loc.name} ↔ {primary.name} via N-5
-                </dt>
-                <dd>≈ {loc.roadDistanceKm} km</dd>
-              </div>
-            )}
-            {nearby.map(({ l, km }) => (
-              <div key={l.id} className="flex justify-between gap-4 border-b hairline pb-3">
-                <dt className="text-mist">To {l.name}</dt>
-                <dd className="text-right">≈ {km.toFixed(1)} km (straight-line)</dd>
-              </div>
-            ))}
-          </dl>
-          <p className="mt-4 text-[11px] text-mist/70">Distances computed from OpenStreetMap geometry. Road distances are labelled “via N-5”.</p>
+          {p.address && <p className="mt-4 max-w-md text-mist">{p.address}</p>}
+          {located ? (
+            <>
+              <p className="t-coord mt-4 text-mist">{formatCoord(p.lng, p.lat)}</p>
+              <LocationActions lat={p.lat} lng={p.lng} label={p.title} className="mt-8" />
+            </>
+          ) : (
+            <p className="mt-6 max-w-md text-sm text-mist">Exact coordinates for this property have not been published yet. Contact us for directions or to arrange a site visit.</p>
+          )}
         </div>
-        <div className="col-span-12 lg:col-span-7 lg:col-start-6">
-          <PropertyLocation lat={p.lat} lng={p.lng} label={p.title} polygon={p.parcel?.polygon} surveyed={p.parcel?.surveyed} />
-        </div>
+        {located && (
+          <div className="col-span-12 lg:col-span-6 lg:col-start-7">
+            <dl className="space-y-4 text-sm">
+              {toCorridor != null && (
+                <div className="flex justify-between gap-4 border-b hairline pb-3">
+                  <dt className="text-mist">To mapped N-5 alignment</dt>
+                  <dd className="text-right">≈ {toCorridor.toFixed(1)} km (straight-line)</dd>
+                </div>
+              )}
+              {loc?.roadDistanceKm != null && primary && loc.id !== primary.id && (
+                <div className="flex justify-between gap-4 border-b hairline pb-3">
+                  <dt className="text-mist">
+                    {loc.name} ↔ {primary.name} via N-5
+                  </dt>
+                  <dd>≈ {loc.roadDistanceKm} km</dd>
+                </div>
+              )}
+              {nearby.map(({ l, km }) => (
+                <div key={l.id} className="flex justify-between gap-4 border-b hairline pb-3">
+                  <dt className="text-mist">To {l.name}</dt>
+                  <dd className="text-right">≈ {km.toFixed(1)} km (straight-line)</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="mt-4 text-[11px] text-mist/70">Straight-line distances are computed from the property coordinates; only distances labelled “via N-5” are road distances. Use Get directions for an exact route.</p>
+          </div>
+        )}
       </section>
 
-      {land && (
-        <section className="pad-x pb-16 md:pb-20" aria-labelledby="x3d-h">
-          <Eyebrow>Land cutting explorer</Eyebrow>
-          <h2 id="x3d-h" className="t-sub mb-6 mt-6 md:mb-8">
-            Fly to the land and explore its layout
-          </h2>
-          <LandCuttingLazy project={land} propertyTitle={p.title} height="min(78svh, 760px)" />
-        </section>
-      )}
+      {/* the single per-property map: land cutting explorer when plots exist, otherwise the property location */}
+      <section className="pad-x pb-16 md:pb-20" aria-labelledby="map-h">
+        {land ? (
+          <>
+            <Eyebrow>Land cutting explorer</Eyebrow>
+            <h2 id="map-h" className="t-sub mb-6 mt-6 md:mb-8">
+              Fly to the land and explore its layout
+            </h2>
+            <LandCuttingLazy project={land} propertyTitle={p.title} height="min(78svh, 760px)" site={located ? { lat: p.lat, lng: p.lng, label: p.title } : undefined} />
+          </>
+        ) : (
+          <>
+            <Eyebrow>Interactive location</Eyebrow>
+            <h2 id="map-h" className="t-sub mb-6 mt-6 md:mb-8">
+              Explore the Property Location
+            </h2>
+            {located ? (
+              <PropertyLocation lat={p.lat} lng={p.lng} label={p.title} polygon={p.parcel?.polygon} surveyed={p.parcel?.surveyed} showActions={false} className="h-[60svh] min-h-[380px] md:h-[72svh] md:min-h-[480px]" />
+            ) : (
+              <div role="status" className="grid min-h-[220px] place-items-center border hairline bg-ink-2 p-8 text-center">
+                <div>
+                  <p className="font-display text-xl font-light">Location unavailable</p>
+                  <p className="mt-2 text-sm text-mist">The map location for this property has not been published yet.</p>
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </section>
 
       <section className="pad-x grid grid-cols-12 gap-y-8 border-t hairline py-16 md:py-20" aria-labelledby="doc-h">
         <div className="col-span-12 lg:col-span-4">
@@ -269,6 +278,26 @@ export default async function PropertyPage({ params }: { params: Promise<Params>
             .
           </p>
         </Reveal>
+      </section>
+
+      <section className="pad-x border-t hairline py-16 md:py-20" aria-labelledby="enq-h">
+        <div className="flex flex-col gap-8 md:flex-row md:items-end md:justify-between">
+          <div>
+            <Eyebrow>Enquiry</Eyebrow>
+            <h2 id="enq-h" className="t-sub mt-6 max-w-xl">
+              Interested in {p.title}?
+            </h2>
+          </div>
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <MagneticButton href={`/contact?type=land-purchase&property=${p.slug}`}>Request Details</MagneticButton>
+            <MagneticButton href={`/contact?type=site-visit&property=${p.slug}`} variant="outline">
+              Schedule Site Visit
+            </MagneticButton>
+            <MagneticButton href={wa} external variant="ghost">
+              Enquire on WhatsApp
+            </MagneticButton>
+          </div>
+        </div>
       </section>
 
       {related.length > 0 && (

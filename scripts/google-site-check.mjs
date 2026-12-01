@@ -138,7 +138,8 @@ try {
     const { ctx } = await ctxFor(mobile);
     const p = await ctx.newPage();
     const errs = watch(p);
-    await p.goto(BASE + "/properties/gharo-n5-industrial-frontage", { waitUntil: "load" });
+    // a property WITHOUT land plots: its single map is the property-location map (land-project properties show the explorer instead)
+    await p.goto(BASE + "/properties/dhabeji-industrial-plot", { waitUntil: "load" });
     await p.waitForTimeout(3500); // let Lenis initialise first (it resets scroll on mount)
     const loc = p.locator('[aria-label^="Map — "]').first();
     await p.locator('a:has-text("Open in Google Maps")').first().scrollIntoViewIfNeeded({ timeout: 20000 }).catch(() => {});
@@ -232,8 +233,9 @@ try {
     const { ctx } = await ctxFor(false, { blockGoogle: true });
     const p = await ctx.newPage();
     const errs = watch(p);
-    await p.goto(BASE + "/properties/gharo-n5-industrial-frontage", { waitUntil: "load" });
-    await p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight * 0.45));
+    await p.goto(BASE + "/properties/dhabeji-industrial-plot", { waitUntil: "load" });
+    await p.waitForTimeout(3500); // Lenis resets scroll on mount
+    await p.locator("#map-h").scrollIntoViewIfNeeded({ timeout: 10000 }).catch(() => {});
     await p.waitForTimeout(8000);
     const s = await googleState(p);
     check("Google blocked → property map falls back to MapLibre (with an honest note)", s.maplibre >= 1 && s.map2d === 0 && s.fallbackNote, JSON.stringify(s));

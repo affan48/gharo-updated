@@ -35,6 +35,7 @@ const propertySchema = z
     category: z.string().trim().regex(/^[a-z0-9-]{2,40}$/),
     location_id: z.string().max(80).optional().default(""),
     locality: z.string().max(160).default(""),
+    address: z.string().trim().max(300).default(""),
     lat: z.coerce.number().min(-90).max(90),
     lng: z.coerce.number().min(-180).max(180),
     area_value: z.coerce.number().positive("Area must be greater than zero").max(1e9),
@@ -50,7 +51,12 @@ const propertySchema = z
     amenities: z.array(z.string().max(80)).max(30).default([]),
     road_access: z.string().max(300).default(""),
     featured_image: z.string().max(1000).default(""),
-    gallery: z.array(z.string().max(1000)).max(40).default([]),
+    // gallery items: { url, alt } (plain URL strings are accepted for older clients)
+    gallery: z
+      .array(z.union([z.string().max(1000), z.object({ url: z.string().max(1000), alt: z.string().max(300).default("") })]))
+      .max(40)
+      .default([])
+      .transform((list) => list.map((g) => (typeof g === "string" ? { url: g, alt: "" } : g)).filter((g) => g.url)),
     video_url: z.string().max(1000).default(""),
     boundary: optRing,
     boundary_provenance: provenance.default("illustrative"),
@@ -78,6 +84,7 @@ export async function saveProperty(id: string | null, input: unknown): Promise<A
       categoryId: v.category,
       locationId: v.location_id || null,
       locality: v.locality,
+      address: v.address,
       lat: v.lat,
       lng: v.lng,
       areaValue: v.area_value,
@@ -119,11 +126,11 @@ export async function saveProperty(id: string | null, input: unknown): Promise<A
         pid = (await tx.property.create({ data: fields, select: { id: true } })).id;
       }
       await tx.propertyImage.deleteMany({ where: { propertyId: pid } });
-      if (v.gallery.length) await tx.propertyImage.createMany({ data: v.gallery.map((url, i) => ({ propertyId: pid, url, alt: `${v.title} — image ${i + 1}`, position: i })) });
+      if (v.gallery.length) await tx.propertyImage.createMany({ data: v.gallery.map((g, i) => ({ propertyId: pid, url: g.url, alt: g.alt || `${v.title} — image ${i + 1}`, position: i })) });
       await tx.seoMetadata.upsert({ where: { entityType_entityKey: { entityType: "property", entityKey: v.slug } }, create: { entityType: "property", entityKey: v.slug, ...seo }, update: seo });
       return pid;
     });
-    await syncMediaRefs("property", pid, "media", [v.featured_image, v.gallery, v.video_url, v.seo.ogImage]);
+    await syncMediaRefs("property", pid, "media", [v.featured_image, v.gallery.map((g) => g.url), v.video_url, v.seo.ogImage]);
     await audit(db, staff, id ? "property.update" : "property.create", "property", pid, { slug: v.slug, status: v.status, price: pricePkr, availability: v.availability });
     invalidate("properties", "land", "seo");
     return ok(v.status === "published" ? "Saved — live on the website." : "Saved (not published).", { id: pid });

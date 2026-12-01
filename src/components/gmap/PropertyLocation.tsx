@@ -15,6 +15,7 @@ export default function PropertyLocation({
   surveyed,
   surface = "property",
   className = "h-[50svh] min-h-[360px] md:h-[60svh] md:min-h-[420px]",
+  showActions = true,
 }: {
   lat: number;
   lng: number;
@@ -23,6 +24,7 @@ export default function PropertyLocation({
   surveyed?: boolean;
   surface?: "property" | "rentals";
   className?: string;
+  showActions?: boolean;
 }) {
   const { settings } = useSiteData();
   const plan = useMapSurface(settings.maps, surface);
@@ -30,7 +32,8 @@ export default function PropertyLocation({
   const note = polygon?.length ? (surveyed ? "Survey-provided boundary" : "Boundary not surveyed — illustrative only") : undefined;
   return (
     <div>
-      <MountWhenNear margin="500px" placeholder={<div className={`animate-pulse border hairline bg-ink-2 ${className}`} style={style} />}>
+      {/* className="relative": MountWhenNear defaults to absolute inset-0, which made the map cover the page hero */}
+      <MountWhenNear className="relative" margin="500px" placeholder={<div className={`animate-pulse border hairline bg-ink-2 ${className}`} style={style} />}>
         <div style={style} className={plan.height ? "[&>*]:!h-full" : ""}>
           <SmartMap
             surface={surface}
@@ -39,7 +42,7 @@ export default function PropertyLocation({
           />
         </div>
       </MountWhenNear>
-      <LocationActions lat={lat} lng={lng} label={label} className="mt-4" />
+      {showActions && <LocationActions lat={lat} lng={lng} label={label} className="mt-4" />}
     </div>
   );
 }

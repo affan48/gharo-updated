@@ -31,7 +31,7 @@ export default function ContactMap() {
         </div>
         {c.isPlaceholder && <p className="t-label !text-[9px] text-gold">Unverified placeholder location</p>}
       </div>
-      <MountWhenNear margin="400px" placeholder={<div className={`animate-pulse border hairline bg-ink-2 ${cls}`} style={style} />}>
+      <MountWhenNear className="relative" margin="400px" placeholder={<div className={`animate-pulse border hairline bg-ink-2 ${cls}`} style={style} />}>
         {useEmbed ? (
           <iframe
             title={`Map — ${name}`}

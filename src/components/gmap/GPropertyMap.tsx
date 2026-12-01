@@ -35,7 +35,8 @@ export default function GPropertyMap({
   const [rawMode, setMode] = useState<AnyMode>(initialMode);
   const [want3d, setWant3d] = useState(initialMode === "3d");
   const start2d: Mode2D = initialMode === "3d" ? "hybrid" : initialMode;
-  const { map, failed } = useGoogleMap2D(ref2d, { center: { lat, lng }, zoom, mode: start2d });
+  // start wider, then fly in to the property once the map is visible
+  const { map, failed } = useGoogleMap2D(ref2d, { center: { lat, lng }, zoom: Math.max(3, zoom - 4), mode: start2d });
   const extent = polygon?.length ? ringExtentMeters(polygon) : 0;
   const range = Math.max(600, extent * 3.2 || 1800);
   const { map3d, failed: failed3d } = useGoogleMap3D(ref3d, { center: { lat, lng }, range, tilt: 55, heading: 0, mode: "HYBRID" }, want3d);
@@ -51,18 +52,38 @@ export default function GPropertyMap({
     const marker = new google.maps.marker.AdvancedMarkerElement({ map, position: { lat, lng }, title: label, content: markerEl({ kind: "brand", label }) });
     let poly: google.maps.Polygon | null = null;
     const path = polygon?.length ? ringToPath(polygon) : [];
-    if (path.length >= 3) {
-      poly = new google.maps.Polygon({ map, paths: path, strokeColor: "#E8D4AE", strokeWeight: 2.2, strokeOpacity: 0.95, fillColor: "#B9A17C", fillOpacity: 0.16, clickable: false });
-      const b = new google.maps.LatLngBounds();
-      path.forEach((p) => b.extend(p));
-      b.extend({ lat, lng });
-      map.fitBounds(b, 60);
+    if (path.length >= 3) poly = new google.maps.Polygon({ map, paths: path, strokeColor: "#E8D4AE", strokeWeight: 2.2, strokeOpacity: 0.95, fillColor: "#B9A17C", fillOpacity: 0.16, clickable: false });
+    // fly-in: smooth zoom towards the property, then frame its boundary (if any)
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const from = map.getZoom() ?? zoom - 4;
+    const finish = () => {
+      if (path.length >= 3) {
+        const b = new google.maps.LatLngBounds();
+        path.forEach((p) => b.extend(p));
+        b.extend({ lat, lng });
+        map.fitBounds(b, 60);
+      } else map.moveCamera({ center: { lat, lng }, zoom });
+    };
+    let raf = 0;
+    if (reduced) finish();
+    else {
+      const t0 = performance.now();
+      const dur = 2200;
+      const step = (now: number) => {
+        const t = Math.min(1, (now - t0) / dur);
+        const e = 1 - Math.pow(1 - t, 3);
+        map.moveCamera({ center: { lat, lng }, zoom: from + (zoom - from) * e });
+        if (t < 1) raf = requestAnimationFrame(step);
+        else finish();
+      };
+      raf = requestAnimationFrame(step);
     }
     return () => {
+      cancelAnimationFrame(raf);
       marker.map = null;
       poly?.setMap(null);
     };
-  }, [map, lat, lng, label, polygon]);
+  }, [map, lat, lng, label, polygon, zoom]);
 
   // 3D overlays (once, when the 3D map exists)
   useEffect(() => {

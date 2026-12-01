@@ -33,6 +33,8 @@ const fail = (reason: string) => {
   console.warn(`[google-maps] unavailable — using the fallback map. Reason: ${reason}`);
   emit();
 };
+/** Runtime failures Google does not report through gm_authFailure (e.g. daily quota exhausted, billing disabled). */
+export const reportGoogleFailure = (reason: string) => fail(reason);
 
 export const googleStatus = () => status;
 export const googleFailure = () => failure;
@@ -46,6 +48,17 @@ function configure() {
   configured = true;
   // Google calls this global on authentication problems (invalid key, referrer not allowed, billing …)
   (window as unknown as { gm_authFailure?: () => void }).gm_authFailure = () => fail("Google Maps authentication failed (key, referrer restriction, API restriction or billing)");
+  // 3D maps (and quota limits) do not call gm_authFailure; Google reports them only through its documented
+  // console messages ("Google Maps JavaScript API error: RefererNotAllowedMapError" etc.). Watch for those
+  // so every surface falls back. The message is still printed unchanged.
+  const original = console.error.bind(console);
+  console.error = (...args: unknown[]) => {
+    const msg = typeof args[0] === "string" ? args[0] : "";
+    const m = msg.match(/Google Maps JavaScript API error: (\w+)/);
+    if (m && m[1] !== "RetiredVersion") fail(`Google Maps error: ${m[1]}`);
+    else if (/Maps Demo Key limit reached|exceeded your (daily )?request quota/i.test(msg)) fail("Google Maps quota reached");
+    original(...args);
+  };
   setOptions({ key: GOOGLE_KEY, v: "weekly", language: "en", region: "PK" });
 }
 

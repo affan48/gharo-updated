@@ -57,7 +57,8 @@ export default function GoogleGeoCanvas({
       cb.current.onEdit(fromPath(poly.current.getPath()));
     };
     const wire = () => {
-      const path = poly.current!.getPath();
+      const path = poly.current?.getPath();
+      if (!path) return; // Google failing (auth/quota): no path object — the editor falls back
       ["set_at", "insert_at", "remove_at"].forEach((ev) => google.maps.event.addListener(path, ev, emit));
     };
     wire();
@@ -81,6 +82,7 @@ export default function GoogleGeoCanvas({
   useEffect(() => {
     if (!poly.current || !line.current) return;
     const want = ring ? toPath(ring) : [];
+    if (!poly.current.getPath()) return;
     const cur = fromPath(poly.current.getPath());
     const same = cur.length === want.length && cur.every((p, i) => Math.abs(p[0] - want[i].lng) < 1e-7 && Math.abs(p[1] - want[i].lat) < 1e-7);
     if (!same) {

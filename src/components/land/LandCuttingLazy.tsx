@@ -16,7 +16,7 @@ const Explorer = dynamic(() => import("./LandCuttingExplorer"), {
  * Land cutting explorer, mounted only when it nears the viewport.
  * Google 3D/2D (Admin → Map settings → Land explorer) with the existing MapLibre explorer as fallback.
  */
-export default function LandCuttingLazy(props: ComponentProps<typeof LandCuttingExplorer>) {
+export default function LandCuttingLazy(props: ComponentProps<typeof LandCuttingExplorer> & { site?: { lat: number; lng: number; label: string } }) {
   const { settings } = useSiteData();
   const h = settings.maps.surfaces.land.height;
   const height = h ? `${h}px` : (props.height ?? "min(82svh, 820px)");
@@ -25,10 +25,10 @@ export default function LandCuttingLazy(props: ComponentProps<typeof LandCutting
       <MountWhenNear className="relative" margin="600px" placeholder={<div className="w-full animate-pulse border hairline bg-ink-2" style={{ height }} />}>
         <SmartMap
           surface="land"
-          fallback={<Explorer {...props} height={height} />}
+          fallback={<Explorer project={props.project} propertyTitle={props.propertyTitle} autoPlay={props.autoPlay} height={height} />}
           google={({ mode, onFail }) => (
             <div style={{ height }}>
-              <GLandExplorerLazy project={props.project} propertyTitle={props.propertyTitle} height={height} mode={mode as "3d"} cfg={settings.maps} onFail={onFail} />
+              <GLandExplorerLazy project={props.project} propertyTitle={props.propertyTitle} height={height} mode={mode as "3d"} cfg={settings.maps} onFail={onFail} site={props.site} />
             </div>
           )}
         />

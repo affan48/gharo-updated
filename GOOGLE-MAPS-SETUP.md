@@ -61,7 +61,7 @@ A billing account must be linked to the Cloud project (Google requires it even f
 
 | Situation | What visitors see |
 | --- | --- |
-| Key missing, invalid, referrer/API not allowed, billing disabled, quota exceeded, network failure | The existing open-data MapLibre map, with the note "Open-data map shown (Google Maps unavailable)". Google is not retried in the same page view. |
+| Key missing, invalid, referrer/API not allowed, billing disabled, quota exceeded, network failure | The existing open-data MapLibre map, with the note "Open-data map shown (Google Maps unavailable)". Google is not retried in the same page view.  Detected through `gm_authFailure`, a loader error, Google's documented console error codes (`Google Maps JavaScript API error: …`, quota messages — 3D maps report key problems only this way), a 3D `gmp-error`, Google's error overlay, or 2D tiles not loading within ~20 s of visible time. |
 | No WebGL2 / 3D error | Google 2D Hybrid at the same place |
 | Places search error | The search box shows a short message; maps keep working |
 | Admin → Map settings → provider "Open-data map" | MapLibre everywhere (no Google requests) |
@@ -78,6 +78,7 @@ A billing account must be linked to the Cloud project (Google requires it even f
 | `BillingNotEnabledMapError` | Link a billing account to the project |
 | Places `PERMISSION_DENIED` | Places key lacks Places API (New) in its API restrictions, or the origin is not allowed |
 | Places `Invalid circle.radius` | Location bias radius must be ≤ 50,000 m (the site clamps it) |
+| `Maps Demo Key limit reached: Your daily quota for Maps JavaScript 2D has been met` | The key is a limited demo/trial key. Use a key from a project with a billing account linked (free monthly usage still applies) for production. Until the quota resets the site shows the open-data map. |
 
 ## 7. Rotating a key
 

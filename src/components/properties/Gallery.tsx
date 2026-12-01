@@ -3,7 +3,7 @@ import Image from "next/image";
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
 
-export default function Gallery({ images, title }: { images: string[]; title: string }) {
+export default function Gallery({ images, alts, title }: { images: string[]; alts?: string[]; title: string }) {
   const [i, setI] = useState(0);
   const go = useCallback((d: number) => setI((x) => (x + d + images.length) % images.length), [images.length]);
   useEffect(() => {
@@ -26,7 +26,7 @@ export default function Gallery({ images, title }: { images: string[]; title: st
           exit={{ opacity: 0.4 }}
           transition={{ duration: 1.2, ease: [0.76, 0, 0.24, 1] }}
         >
-          <Image src={images[i]} alt={`${title} — image ${i + 1} of ${images.length}`} fill preload={i === 0} loading={i === 0 ? "eager" : undefined} sizes="100vw" className="object-cover" />
+          <Image src={images[i]} alt={alts?.[i] || `${title} — image ${i + 1} of ${images.length}`} fill preload={i === 0} loading={i === 0 ? "eager" : undefined} sizes="100vw" className="object-cover" />
         </motion.div>
       </AnimatePresence>
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink via-ink/30 to-ink/50" />

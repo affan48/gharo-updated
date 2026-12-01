@@ -36,7 +36,8 @@ const EXCLUDE = [
   /^\.vscode\/launch\.json$/,
   /^\.claude\//,
   // browser/visual test tooling and geodata pipelines are not needed on the server
-  /^scripts\/(smoke|flows|responsive|admin-test|integration-test|screens|devdb|fetch-geodata|build-assets|final-checks|perf|dev-check|google-site-check|google-live-check|link-audit|authz-audit)\.mjs$/,
+  /^scripts\/(smoke|flows|responsive|admin-test|integration-test|screens|devdb|fetch-geodata|build-assets|final-checks|perf|dev-check|google-site-check|google-live-check|property-page-check|link-audit|authz-audit)\.mjs$/,
+  /^scripts\/property-page-cleanup\.mts$/,
   /^scripts\/run-all-tests\.sh$/,
 ];
 const KEEP_IMAGES_UNDER = /^public\//; // site assets are needed; screenshots elsewhere are not

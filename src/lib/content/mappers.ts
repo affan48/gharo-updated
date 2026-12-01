@@ -13,13 +13,23 @@ export type PropertyExtra = {
   roadAccess?: string;
   videoUrl?: string;
   boundaryProvenance?: BoundaryProvenance;
+  address?: string;
+  /** alt text per entry of `images` (same order) */
+  imageAlts?: string[];
 };
 export type PropertyFull = Property & PropertyExtra;
 
 export function mapProperty(r: any): PropertyFull {
-  const imgs = [...(r.images ?? r.property_images ?? [])].sort((a: any, b: any) => a.position - b.position).map((i: any) => i.url as string);
+  const rows = [...(r.images ?? r.property_images ?? [])].sort((a: any, b: any) => a.position - b.position) as { url: string; alt?: string }[];
+  const altOf = new Map(rows.map((i) => [i.url, i.alt ?? ""]));
+  const imgs = rows.map((i) => i.url);
   const images = imgs.length ? imgs : r.featured_image ? [r.featured_image] : ["/images/aerial/gharo.webp"];
-  if (r.featured_image && !images.includes(r.featured_image)) images.unshift(r.featured_image);
+  // the featured image always leads (hero + listing card)
+  if (r.featured_image) {
+    const at = images.indexOf(r.featured_image);
+    if (at > 0) images.splice(at, 1);
+    if (at !== 0) images.unshift(r.featured_image);
+  }
   const provenance = (r.boundary_provenance ?? "illustrative") as BoundaryProvenance;
   return {
     id: r.id,
@@ -29,6 +39,7 @@ export function mapProperty(r: any): PropertyFull {
     category: r.category_id ?? r.category,
     locationId: r.location_id ?? "",
     locality: r.locality ?? "",
+    address: r.address ?? "",
     lng: Number(r.lng),
     lat: Number(r.lat),
     areaAcres: Number(r.area_acres),
@@ -37,6 +48,7 @@ export function mapProperty(r: any): PropertyFull {
     price: r.price_type === "asking" && r.price_pkr != null ? { type: "asking", amountPKR: Number(r.price_pkr) } : { type: "on-request" },
     availability: r.availability,
     images,
+    imageAlts: images.map((u) => altOf.get(u) ?? ""),
     summary: r.summary ?? "",
     description: r.description ?? "",
     highlights: r.highlights ?? [],

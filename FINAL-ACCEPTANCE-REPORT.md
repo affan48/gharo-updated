@@ -2,6 +2,60 @@
 
 Date: 2026-12-01 · Local development and testing only — **not deployed**. A Git checkpoint was taken before any change (`git log`: "Checkpoint before final development pass").
 
+## Phase 4 — Google Maps integration and property page corrections (2026-12-02)
+
+Local only — **nothing pushed, nothing deployed**. Google Maps keys live only in the git-ignored `.env.local`; docs, `.env.example` and the ZIP contain placeholders only.
+
+**Property detail page (corrected).**
+- Order: hero/gallery → title and location → specifications → description → Location & connectivity → one interactive map → documentation → enquiry → related.
+- The map that covered the hero is gone. Root cause: `MountWhenNear` defaults to `absolute inset-0`, and the property and contact map wrappers did not override it.
+- **One map per property, chosen from the property's own data:**
+
+  | Property data | Map shown |
+  | --- | --- |
+  | Land Cutting project with plots | "Fly to the land and explore its layout", with the property's marker and directions |
+  | Coordinates only, or coordinates + boundary | "Explore the Property Location" (Google Hybrid, marker, the boundary if stored, fly-in) |
+  | No valid coordinates | "Location unavailable" |
+
+- The fabricated single-plot "project" that was built from a boundary has been removed.
+- Location & connectivity: location name, the optional full address, coordinates, and Get directions / Open in Google Maps / Copy / Share for that property. Distances are labelled straight-line; only "via N-5" distances are road distances.
+
+**Admin property form.**
+- Featured image (hint).
+- Gallery editor: upload or choose from the library, preview, alt text, reorder, replace, remove.
+- Location name and full address (new `address` column).
+- Latitude/longitude synced with the satellite picker (Places search, click, drag, typed values).
+- Optional boundary (draw, edit, import, paste, clear).
+- Saving updates the live page without a rebuild.
+
+**Google fallback hardening.**
+- A rejected key, exhausted quota or billing problem now switches every surface to the MapLibre map, with the note "Open-data map shown".
+- This includes the 3D land explorer, which previously stayed as an empty Google 3D element when the key was rejected.
+- Detection signals: `gm_authFailure`, Google's documented console error codes, 3D `gmp-error`, Google's error overlay, or a 2D tiles watchdog.
+- Maps receive markers only after Google has delivered tiles.
+
+**Database:** migration `20261201181545_property_address` (`ALTER TABLE properties ADD address VARCHAR(300) NOT NULL DEFAULT ''`). No drops and no reset. `database/upgrades/20261201181545_property_address.sql` was added.
+
+**Tests (final build):**
+
+| Suite | Result |
+| --- | --- |
+| TypeScript / ESLint / build | pass |
+| Property page end-to-end (`scripts/property-page-check.mjs`) | 60/60 on both the live-Google port and the fallback port. Covers 3 temporary properties created through the admin (coordinates only / with boundary / no coordinates), uploads, gallery reorder, desktop and mobile, the edit → live update, the land-project property and a boundary-only property. All temporary records and uploads were removed afterwards (`scripts/property-page-cleanup.mts`). |
+| Admin | 45/45 |
+| User flows | 25/25 |
+| Release checks | 44/44 |
+| Responsive | 176/176 |
+| Unit and DB suites | curve 8/8 · sanitiser 12/12 · DB CRUD 14/14 · authorisation audit pass |
+| Development mode | 5/5 |
+| Smoke | no page errors |
+| Integration | **65/66** — see the first limitation below |
+| Live Google suite (`google-site-check.mjs`, port 3000) | 48/56 on the first run of 2026-12-01 (failures: the property map moved by design, test updated; plus the start of quota exhaustion); 15/30 on the rerun, cut short once the key's **daily Maps JavaScript 2D quota** ran out ("Maps Demo Key limit reached"). Live Google **3D** was verified rendering on 2026-12-02. 2D Hybrid, Places and Embed rendered in earlier runs that day, but could not be re-verified after the quota ran out. |
+
+**Phase 4 limitations.**
+- With a *rejected* key (port 3200 is deliberately not on the key's allowed referrers), Google's own script can throw an uncaught `getRootNode`/`keys` TypeError just after it reports the failure. Traces show no site code running in between. The fallback works and nothing visible breaks. Integration check "no uncaught browser errors in admin" fails for this reason. The assertion was not changed.
+- The supplied key behaves as a demo/limited key with a small daily 2D quota. Production needs keys from a billing-enabled project, rotated and restricted to the production domain (see GOOGLE-MAPS-SETUP.md).
+
 ## Readiness
 
 **Ready for cPanel deployment, pending business inputs** (hosting credentials, production domain, real contact details, legal approval of the policy texts). Every automated test passes against a real MariaDB 10.11 database in both production and development modes.

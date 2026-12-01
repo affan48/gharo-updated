@@ -14,7 +14,7 @@ export default async function EditProperty({ params }: { params: Promise<{ id: s
   let initial: Record<string, unknown> = {
     title: "", slug: "", property_code: "", category: "industrial", status: "draft", availability: "available", featured: false, is_demo: false,
     area_value: 1, area_unit: "acres", price_type: "on-request", price_pkr: null, location_id: "gharo", locality: "Gharo, District Thatta",
-    lat: 24.7409, lng: 67.581, road_access: "", nearby_location_ids: [], boundary: null, boundary_provenance: "illustrative",
+    address: "", lat: 24.7409, lng: 67.581, road_access: "", nearby_location_ids: [], boundary: null, boundary_provenance: "illustrative",
     summary: "", description: "", highlights: [], amenities: [], featured_image: "", gallery: [], video_url: "",
     documentation_status: "not-provided", documentation_note: "", seo: { title: "", description: "", ogImage: "", noindex: false },
   };
@@ -33,7 +33,8 @@ export default async function EditProperty({ params }: { params: Promise<{ id: s
       area_value: Number(rest.area_value),
       category: category_id,
       boundary: rest.boundary ?? null,
-      gallery: (property_images as { url: string }[]).map((i) => i.url),
+      address: rest.address ?? "",
+      gallery: (property_images as { url: string; alt: string }[]).map((i) => ({ url: i.url, alt: i.alt ?? "" })),
       seo: { title: seo?.title ?? "", description: seo?.description ?? "", ogImage: seo?.ogImage ?? "", noindex: !!seo?.noindex },
     };
   }

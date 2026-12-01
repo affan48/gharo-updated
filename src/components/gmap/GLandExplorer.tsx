@@ -48,7 +48,10 @@ export default function GLandExplorer({
   mode: startMode = "3d",
   cfg,
   onFail,
+  site,
 }: {
+  /** the property this explorer belongs to: marker, name and directions use these coordinates */
+  site?: { lat: number; lng: number; label: string };
   project: LandProject;
   propertyTitle?: string;
   height?: string;
@@ -161,6 +164,32 @@ export default function GLandExplorer({
     };
     requestAnimationFrame(step);
   }, [boundary, reduced, addPlots3d, map3d]);
+
+  /* ------------------------------ property marker (3D + 2D) ------------------------------ */
+  useEffect(() => {
+    if (!site || !map3d) return;
+    let el: google.maps.maps3d.Marker3DElement | null = null;
+    let cancelled = false;
+    (async () => {
+      const lib = await loadGoogle("maps3d");
+      if (!lib || cancelled) return;
+      el = new lib.Marker3DElement({ position: { lat: site.lat, lng: site.lng, altitude: 0 }, altitudeMode: "CLAMP_TO_GROUND", label: site.label, extruded: true, collisionBehavior: "REQUIRED" } as google.maps.maps3d.Marker3DElementOptions);
+      const pin = await brandPin({ gold: true, scale: 1.25 });
+      if (pin) el.append(pin);
+      map3d.append(el);
+    })();
+    return () => {
+      cancelled = true;
+      el?.remove();
+    };
+  }, [site, map3d]);
+  useEffect(() => {
+    if (!site || !map2d) return;
+    const m = new google.maps.marker.AdvancedMarkerElement({ map: map2d, position: { lat: site.lat, lng: site.lng }, title: site.label, content: markerEl({ kind: "brand", label: site.label }), zIndex: 10 });
+    return () => {
+      m.map = null;
+    };
+  }, [site, map2d]);
 
   /* ------------------------------ cinematic fly-in ------------------------------ */
   const play = useCallback(() => {
@@ -321,7 +350,7 @@ export default function GLandExplorer({
     project.parcels.forEach((p) => c[p.availability]++);
     return c;
   }, [project.parcels]);
-  const dir = directionsUrl(centerLL.lat, centerLL.lng);
+  const dir = site ? directionsUrl(site.lat, site.lng) : directionsUrl(centerLL.lat, centerLL.lng);
 
   return (
     <div ref={wrap} className="relative overflow-hidden border hairline bg-ink" style={{ height }} data-land-explorer data-provider="google">

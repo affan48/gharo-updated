@@ -343,6 +343,8 @@ model Property {
   categoryId          String             @map("category_id") @db.VarChar(40)
   locationId          String?            @map("location_id") @db.VarChar(80)
   locality            String             @default("") @db.VarChar(200)
+  /// full street/plot address (optional)
+  address             String             @default("") @db.VarChar(300)
   lat                 Decimal            @db.Decimal(10, 7)
   lng                 Decimal            @db.Decimal(10, 7)
   areaValue           Decimal            @map("area_value") @db.Decimal(14, 4)

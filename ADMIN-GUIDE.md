@@ -56,6 +56,10 @@ Changing a page's URL automatically creates a permanent redirect from the old ad
 ## Listings
 
 - **Properties:** title, category, location, area (any unit — converted to acres), price or *price on request*, availability (available / under offer / sold), documentation status, gallery, video, map boundary and SEO. Status *published* makes it live on the Properties page, its detail page, featured sections and maps.
+  - **Images:** the *Featured image* is shown first in the property hero and on listing cards. *Gallery images* follow it in the hero slider: add each by uploading or choosing from the media library, then write alt text, reorder with ←/→, *Replace* or remove (✕).
+  - **Location:** *Location name* (e.g. "Gharo, District Thatta"), optional *Full address*, and latitude/longitude, which stay in sync with the satellite picker (search a place, click the map or drag the pin, or type the numbers). Leaving coordinates at 0, 0 shows "Location unavailable" instead of a map.
+  - **Boundary (optional):** draw, edit, import GeoJSON/KML or paste coordinates; *Clear* removes it. A boundary is drawn on the property map with its provenance label; it never creates plots.
+  - **Property map:** each property page has one map. If a Land Cutting project with plots is linked to the property (Admin → Land projects), it shows the Land Cutting Explorer ("Fly to the land and explore its layout"); otherwise it shows the property location ("Explore the Property Location") with the marker and boundary, if any. Saving updates the live page immediately — no rebuild.
 - **Rental Listings:** rent or *on request*, term, facilities, gallery, availability.
 - **Land Cutting Manager:** draw or import (GeoJSON/KML) the outer boundary and plots. Changing a plot's availability updates the public satellite explorer immediately. **Survey documents** uploaded here are private: they can only be downloaded by signed-in staff with the Land permission.
 
