@@ -4,6 +4,8 @@ import type * as ML from "maplibre-gl";
 import { getMaplibre, withTileFallback } from "@/lib/maplibre";
 import { baseStyle, ARCH_LAYERS } from "@/components/map/mapStyle";
 import { closeRing, parseCoordinateText, parseGeoJSON, parseKML, validateRing, type Ring } from "@/lib/geometry";
+import { googleConfigured } from "@/lib/google/maps";
+import GoogleGeoCanvas from "./GoogleGeoCanvas";
 
 const maplibregl = getMaplibre();
 
@@ -18,6 +20,9 @@ export default function GeoEditor({ value, onChange, center = [67.581, 24.7409],
   const [drawing, setDrawing] = useState<Ring | null>(null);
   const [paste, setPaste] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
+  // Google satellite imagery when configured (sharper for plot work); the open-data map remains available
+  const [provider, setProvider] = useState<"google" | "open">(googleConfigured() ? "google" : "open");
+  const [fitKey, setFitKey] = useState(0);
   const ring = useMemo(() => (value && value.length ? closeRing(value) : null), [value]);
   const check = ring ? validateRing(ring) : null;
   const valueRef = useRef(ring);
@@ -28,6 +33,7 @@ export default function GeoEditor({ value, onChange, center = [67.581, 24.7409],
   });
 
   const fit = (r: Ring) => {
+    setFitKey((k) => k + 1);
     const xs = r.map((p) => p[0]), ys = r.map((p) => p[1]);
     map.current?.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: 50, duration: 600, maxZoom: 18 });
   };
@@ -62,7 +68,7 @@ export default function GeoEditor({ value, onChange, center = [67.581, 24.7409],
   };
 
   useEffect(() => {
-    if (!el.current) return;
+    if (provider !== "open" || !el.current) return;
     let m: ML.Map;
     try {
       m = withTileFallback(new maplibregl.Map({ container: el.current, style: baseStyle(), center: ring ? ring[0] : center, zoom: ring ? 15 : 13, attributionControl: { compact: true } }));
@@ -89,8 +95,8 @@ export default function GeoEditor({ value, onChange, center = [67.581, 24.7409],
       m.remove();
       map.current = null;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- map is created once
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- map is created once per provider
+  }, [provider]);
 
   useEffect(redraw, [ring, drawing]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -110,7 +116,32 @@ export default function GeoEditor({ value, onChange, center = [67.581, 24.7409],
   const btn = "h-8 rounded-md border border-slate-300 bg-white px-3 text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-40";
   return (
     <div className="space-y-2">
-      <div ref={el} className="w-full overflow-hidden rounded-md border border-slate-300" style={{ height }} />
+      <div className="flex items-center gap-1 text-xs">
+        <span className="text-slate-500">Imagery:</span>
+        {googleConfigured() && (
+          <button type="button" aria-pressed={provider === "google"} onClick={() => setProvider("google")} className={`rounded px-2 py-1 ${provider === "google" ? "bg-slate-900 text-white" : "text-slate-700 hover:bg-slate-100"}`}>
+            Google satellite
+          </button>
+        )}
+        <button type="button" aria-pressed={provider === "open"} onClick={() => setProvider("open")} className={`rounded px-2 py-1 ${provider === "open" ? "bg-slate-900 text-white" : "text-slate-700 hover:bg-slate-100"}`}>
+          Open-data map
+        </button>
+        {provider === "google" && <span className="ml-auto text-[11px] text-slate-500">Drag vertices · drag a mid-point to add · right-click a vertex to delete</span>}
+      </div>
+      {provider === "google" ? (
+        <GoogleGeoCanvas
+          ring={ring}
+          drawing={drawing}
+          center={center}
+          height={height}
+          fitKey={fitKey}
+          onAddPoint={(p) => setDrawing((d) => (d ? [...d, p] : d))}
+          onEdit={(open) => open.length >= 3 && onChange(closeRing(open))}
+          onFail={() => setProvider("open")}
+        />
+      ) : (
+        <div ref={el} className="w-full overflow-hidden rounded-md border border-slate-300" style={{ height }} />
+      )}
       <div className="flex flex-wrap items-center gap-2">
         {!drawing ? (
           <button type="button" className={btn} onClick={() => setDrawing([])}>

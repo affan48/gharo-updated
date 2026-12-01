@@ -2,10 +2,12 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useMemo, useState } from "react";
 import type { Availability, Property, PropertyCategory } from "@/data/types";
-import { availabilityLabel, categoryLabel, formatPKR } from "@/lib/format";
+import { availabilityLabel, categoryLabel, formatAcres, formatPKR, formatPrice } from "@/lib/format";
 import { getLocation } from "@/data/locations";
 import PropertyCard from "./PropertyCard";
 import { ListingsMapLazy } from "@/components/map/LazyMaps";
+import { GListingsMapLazy, SmartMap } from "@/components/gmap/Smart";
+import type { MapListing } from "@/components/gmap/GListingsMap";
 
 type Sort = "newest" | "price-asc" | "price-desc" | "area-desc" | "area-asc";
 const AREA_STEPS = [0, 2, 5, 10, 25, 50];
@@ -24,6 +26,7 @@ export default function PropertyBrowser({ items, initialCategory }: { items: Pro
   const [includeOnRequest, setIncludeOnRequest] = useState(true);
   const [sort, setSort] = useState<Sort>("newest");
   const [drawer, setDrawer] = useState(false);
+  const [selected, setSelected] = useState<string | null>(null);
 
   const locOptions = useMemo(() => Array.from(new Set(items.map((p) => p.locationId))), [items]);
 
@@ -211,11 +214,53 @@ export default function PropertyBrowser({ items, initialCategory }: { items: Pro
             </div>
           )
         ) : (
-          <div className="relative h-[72svh] min-h-[480px] border hairline">
-            <ListingsMapLazy items={filtered} />
+          <div>
+            <div className="relative h-[68svh] min-h-[440px] border hairline">
+              <SmartMap
+                surface="listings"
+                fallback={<ListingsMapLazy items={filtered} />}
+                google={({ mode, onFail }) => (
+                  <GListingsMapLazy items={toMapListings(filtered)} mode={mode === "3d" || mode === "inherit" ? "hybrid" : (mode as "hybrid")} selectedId={selected} onSelect={setSelected} onFail={onFail} />
+                )}
+              />
+            </div>
+            {/* listings synchronised with the map markers */}
+            <ul className="no-scrollbar mt-3 flex snap-x gap-3 overflow-x-auto pb-2" aria-label="Listings on the map">
+              {filtered.map((p) => (
+                <li key={p.slug} className="snap-start">
+                  <button
+                    type="button"
+                    onClick={() => setSelected((s) => (s === p.slug ? null : p.slug))}
+                    aria-pressed={selected === p.slug}
+                    className={`block w-60 border px-4 py-3 text-left transition-colors ${selected === p.slug ? "border-gold bg-ink-2" : "hairline hover:border-bone/40"}`}
+                  >
+                    <span className="block truncate text-sm text-bone">{p.title}</span>
+                    <span className="mt-1 block text-xs text-mist">
+                      {formatAcres(p.areaAcres)} · {formatPrice(p.price)}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
           </div>
         )}
       </div>
     </div>
   );
 }
+
+const toMapListings = (list: Property[]): MapListing[] =>
+  list.map((p) => ({
+    id: p.slug,
+    title: p.title,
+    lat: p.lat,
+    lng: p.lng,
+    href: `/properties/${p.slug}`,
+    image: p.images[0],
+    category: categoryLabel[p.category],
+    location: p.locality,
+    area: formatAcres(p.areaAcres),
+    price: formatPrice(p.price),
+    availability: p.availability,
+    isDemo: p.isDemo,
+  }));

@@ -1,34 +1,19 @@
 "use client";
-import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import type * as ML from "maplibre-gl";
 import { getMaplibre, withTileFallback } from "@/lib/maplibre";
 import { ATTRIBUTION, ARCH_LAYERS, SATELLITE, baseStyle } from "@/components/map/mapStyle";
-import type { Availability, BoundaryProvenance, LandParcel, LandProject } from "@/data/types";
-import { categoryLabel, formatPrice } from "@/lib/format";
-import { formatCoord } from "@/lib/geo";
-import { sqmToAcres } from "@/lib/units";
+import type { Availability, LandProject } from "@/data/types";
 import { useIsMobile, useReducedMotion } from "@/lib/hooks";
+import { COLORS, PROVENANCE_LABEL, PlotLegend, PlotPanel, centroid } from "./PlotPanel";
 
 const maplibregl = getMaplibre();
 
-const COLORS: Record<Availability, string> = { available: "#B9A17C", "under-offer": "#7F93A8", sold: "#6B7280" };
-const STATUS_LABEL: Record<Availability, string> = { available: "Available", "under-offer": "Under offer", sold: "Sold" };
-export const PROVENANCE_LABEL: Record<BoundaryProvenance, string> = {
-  illustrative: "Illustrative layout — not available land",
-  "user-provided": "User-provided boundary — not surveyed",
-  "survey-provided": "Survey-provided boundary",
-  "independently-verified": "Independently verified boundary",
-};
-const DOC_LABEL = { "not-provided": "Not provided", "provided-unverified": "Provided — not independently verified", "independently-verified": "Independently verified" };
+export { PROVENANCE_LABEL } from "./PlotPanel";
 
 type Stage = "region" | "flying" | "overview" | "reveal" | "ready";
 
-const centroid = (ring: [number, number][]) => {
-  const pts = ring.slice(0, -1);
-  return [pts.reduce((s, p) => s + p[0], 0) / pts.length, pts.reduce((s, p) => s + p[1], 0) / pts.length] as [number, number];
-};
 const bbox = (ring: [number, number][]) => {
   const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]);
   return [[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]] as [[number, number], [number, number]];
@@ -57,11 +42,17 @@ export default function LandCuttingExplorer({
   propertyTitle,
   height = "min(82svh, 820px)",
   autoPlay = true,
+  initialBase = "satellite",
+  extraControls,
 }: {
   project: LandProject;
   propertyTitle?: string;
   height?: string;
   autoPlay?: boolean;
+  /** "architectural" when opened from the Google explorer's Architectural mode */
+  initialBase?: "satellite" | "architectural";
+  /** extra toolbar buttons (e.g. "Back to Google map") */
+  extraControls?: ReactNode;
 }) {
   const wrap = useRef<HTMLDivElement>(null);
   const el = useRef<HTMLDivElement>(null);
@@ -71,7 +62,7 @@ export default function LandCuttingExplorer({
   const [stage, setStage] = useState<Stage>("region");
   const [selected, setSelected] = useState<string | null>(null);
   const [view, setView] = useState<"3d" | "2d">("3d");
-  const [base, setBase] = useState<"satellite" | "architectural">("satellite");
+  const [base, setBase] = useState<"satellite" | "architectural">(initialBase);
   const [filters, setFilters] = useState<Record<Availability, boolean>>({ available: true, "under-offer": true, sold: true });
   const [engaged, setEngaged] = useState(false);
   const started = useRef(false);
@@ -123,8 +114,8 @@ export default function LandCuttingExplorer({
     m.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: ATTRIBUTION }), "bottom-right");
     m.touchZoomRotate.enable();
     m.on("load", () => {
-      ARCH_LAYERS.forEach((id) => m.setLayoutProperty(id, "visibility", "none"));
-      m.setLayoutProperty("base-satellite", "visibility", "visible");
+      ARCH_LAYERS.forEach((id) => m.setLayoutProperty(id, "visibility", initialBase === "architectural" ? "visible" : "none"));
+      m.setLayoutProperty("base-satellite", "visibility", initialBase === "architectural" ? "none" : "visible");
       m.setPaintProperty("base-satellite", "raster-saturation", -0.15);
       m.setPaintProperty("base-satellite", "raster-brightness-max", 0.95);
       m.setTerrain({ source: "dem", exaggeration: 1.4 });
@@ -185,7 +176,7 @@ export default function LandCuttingExplorer({
       m.remove();
       map.current = null;
     };
-  }, [center, parcelsFC, labelsFC, project.boundary]);
+  }, [center, parcelsFC, labelsFC, project.boundary, initialBase]);
 
   /* ------------------------------ cinematic sequence ------------------------------ */
   const reveal = useCallback(() => {
@@ -282,7 +273,6 @@ export default function LandCuttingExplorer({
     return c;
   }, [project.parcels]);
 
-  const contactHref = (type: string, p: LandParcel) => `/contact?type=${type}&property=${encodeURIComponent(project.propertySlug ?? project.slug)}&plot=${encodeURIComponent(p.plotNumber)}`;
 
   return (
     <div ref={wrap} className="relative overflow-hidden border hairline bg-ink" style={{ height }}>
@@ -321,6 +311,7 @@ export default function LandCuttingExplorer({
           <button className="t-label px-2.5 py-2 !text-[9px] text-bone hover:text-gold" onClick={resetCam}>
             Reset
           </button>
+          {extraControls}
         </div>
       </div>
 
@@ -344,77 +335,10 @@ export default function LandCuttingExplorer({
       )}
 
       {/* filters / legend */}
-      <div className="pointer-events-auto absolute bottom-3 left-3 flex flex-wrap gap-1.5 md:bottom-4 md:left-4" aria-label="Filter plots by availability">
-        {(Object.keys(COLORS) as Availability[]).map((k) => (
-          <button
-            key={k}
-            onClick={() => setFilters((f) => ({ ...f, [k]: !f[k] }))}
-            aria-pressed={filters[k]}
-            className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] backdrop-blur ${filters[k] ? "border-bone/30 bg-ink/80 text-bone" : "border-line bg-ink/50 text-mist line-through"}`}
-          >
-            <span className="h-2.5 w-2.5 rounded-sm border" style={{ borderColor: COLORS[k], background: COLORS[k] + "55" }} />
-            {STATUS_LABEL[k]} · {counts[k]}
-          </button>
-        ))}
-      </div>
+      <PlotLegend counts={counts} filters={filters} onToggle={(k) => setFilters((f) => ({ ...f, [k]: !f[k] }))} />
 
       {/* plot panel */}
-      <AnimatePresence>
-        {sel && (
-          <motion.aside
-            key={sel.id}
-            initial={mobile ? { y: 40, opacity: 0 } : { x: 40, opacity: 0 }}
-            animate={{ x: 0, y: 0, opacity: 1 }}
-            exit={mobile ? { y: 40, opacity: 0 } : { x: 40, opacity: 0 }}
-            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-            className="no-scrollbar absolute inset-x-0 bottom-0 max-h-[64%] overflow-y-auto rounded-t-2xl border-t hairline bg-ink/95 p-5 backdrop-blur-md md:inset-x-auto md:bottom-4 md:right-4 md:top-20 md:max-h-none md:w-[350px] md:rounded-none md:border"
-            data-lenis-prevent
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="t-label text-gold">Plot {sel.plotNumber}</p>
-                <h3 className="mt-1.5 font-display text-2xl font-light">{propertyTitle ?? project.name}</h3>
-              </div>
-              <button onClick={() => setSelected(null)} className="grid h-9 w-9 place-items-center text-mist hover:text-bone" aria-label="Close plot details">
-                ✕
-              </button>
-            </div>
-            {project.provenance === "illustrative" && <p className="mt-2 text-[11px] text-gold/90">Illustrative plot — not an available parcel.</p>}
-            <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
-              {(
-                [
-                  ["Plot area", `${sqmToAcres(sel.areaSqm).toLocaleString("en-PK", { maximumFractionDigits: 2 })} acres · ${Math.round(sel.areaSqm * 1.19599).toLocaleString("en-PK")} sq yd`],
-                  ["Dimensions", sel.dimensions || "—"],
-                  ["Category", categoryLabel[sel.category]],
-                  ["Price", formatPrice(sel.price)],
-                  ["Availability", STATUS_LABEL[sel.availability]],
-                  ["Road frontage", sel.roadFrontage || "—"],
-                  ["Documentation", DOC_LABEL[sel.documentationStatus]],
-                  ["Coordinates", formatCoord(...centroid(sel.ring))],
-                ] as const
-              ).map(([k, v]) => (
-                <div key={k} className={k === "Plot area" || k === "Coordinates" || k === "Documentation" ? "col-span-2" : ""}>
-                  <dt className="t-label !text-[9px] text-mist">{k}</dt>
-                  <dd className="mt-1">{v}</dd>
-                </div>
-              ))}
-            </dl>
-            <div className="mt-5 flex flex-col gap-2">
-              {project.propertySlug && (
-                <Link href={`/properties/${project.propertySlug}`} className="t-label rounded-full bg-gold px-5 py-3 text-center !text-[10px] text-ink hover:bg-bone">
-                  View details
-                </Link>
-              )}
-              <Link href={contactHref("land-purchase", sel)} className="t-label rounded-full border border-bone/25 px-5 py-3 text-center !text-[10px] text-bone hover:border-gold hover:text-gold">
-                Request information
-              </Link>
-              <Link href={contactHref("site-visit", sel)} className="t-label px-5 py-2 text-center !text-[10px] text-mist hover:text-gold">
-                Schedule site visit →
-              </Link>
-            </div>
-          </motion.aside>
-        )}
-      </AnimatePresence>
+      <PlotPanel sel={sel} project={project} propertyTitle={propertyTitle} mobile={mobile} onClose={() => setSelected(null)} />
       {!SATELLITE.isDefault ? null : (
         <p className="pointer-events-none absolute bottom-12 right-3 hidden text-[9px] text-bone/50 md:block">Sentinel-2 imagery (10 m) — configure a licensed high-resolution provider for plot-level detail</p>
       )}

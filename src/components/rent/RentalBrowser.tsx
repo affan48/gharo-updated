@@ -7,6 +7,8 @@ import type { Rental, RentalCategory, RentTerm } from "@/data/types";
 import { formatPKR, rentalCategoryLabel } from "@/lib/format";
 import { getLocation } from "@/data/locations";
 import { DemoBadge } from "@/components/ui/Reveal";
+import { GListingsMapLazy, SmartMap } from "@/components/gmap/Smart";
+import type { MapListing } from "@/components/gmap/GListingsMap";
 
 const SIZE_STEPS = [0, 10_000, 25_000, 50_000, 100_000, 250_000];
 const RENT_STEPS = [0, 100_000, 250_000, 500_000, Infinity]; // monthly-equivalent PKR
@@ -19,6 +21,7 @@ export default function RentalBrowser({ items }: { items: Rental[] }) {
   const [minSize, setMinSize] = useState(0);
   const [maxRent, setMaxRent] = useState(RENT_STEPS.length - 1);
   const [term, setTerm] = useState<RentTerm | "all">("all");
+  const [showMap, setShowMap] = useState(false); // map loads only when the visitor opens it
   const locs = useMemo(() => Array.from(new Set(items.map((i) => i.locationId))), [items]);
   const cats = useMemo(() => Array.from(new Set(items.map((i) => i.category))), [items]);
 
@@ -85,9 +88,23 @@ export default function RentalBrowser({ items }: { items: Rental[] }) {
           </div>
         </fieldset>
       </form>
-      <p className="t-coord mt-6 text-mist" aria-live="polite">
-        {list.length} {list.length === 1 ? "space" : "spaces"}
-      </p>
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+        <p className="t-coord text-mist" aria-live="polite">
+          {list.length} {list.length === 1 ? "space" : "spaces"}
+        </p>
+        <button type="button" onClick={() => setShowMap((v) => !v)} aria-expanded={showMap} className="t-label min-h-10 rounded-full border border-bone/25 px-4 !text-[10px] text-bone hover:border-gold hover:text-gold">
+          {showMap ? "Hide map" : "Show on map"}
+        </button>
+      </div>
+      {showMap && (
+        <div className="relative mt-6 h-[60svh] min-h-[380px] border hairline">
+          <SmartMap
+            surface="rentals"
+            fallback={<p className="grid h-full place-items-center p-6 text-sm text-mist">The interactive map is unavailable — use the directions links on each listing.</p>}
+            google={({ mode, onFail }) => <GListingsMapLazy items={toRentalListings(list)} mode={mode === "3d" || mode === "inherit" ? "hybrid" : (mode as "hybrid")} onFail={onFail} label="Map of rental spaces" />}
+          />
+        </div>
+      )}
       <motion.ul layout className="mt-8 grid gap-x-8 gap-y-14 sm:grid-cols-2 lg:grid-cols-3">
         <AnimatePresence mode="popLayout">
           {list.map((r) => (
@@ -143,3 +160,29 @@ export default function RentalBrowser({ items }: { items: Rental[] }) {
     </div>
   );
 }
+
+/** Rentals with their own coordinates use them; otherwise the locality centre is used and labelled approximate. */
+const toRentalListings = (list: Rental[]): MapListing[] =>
+  list.flatMap((r) => {
+    const own = r as Rental & { lat?: number; lng?: number };
+    const l = getLocation(r.locationId);
+    const exact = Number.isFinite(own.lat) && Number.isFinite(own.lng);
+    const lat = exact ? (own.lat as number) : l?.lat;
+    const lng = exact ? (own.lng as number) : l?.lng;
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return [];
+    return [
+      {
+        id: r.slug,
+        title: r.title,
+        lat: lat as number,
+        lng: lng as number,
+        href: `/contact?type=rental-inquiry&property=${encodeURIComponent(r.slug)}`,
+        image: r.image,
+        category: rentalCategoryLabel[r.category],
+        location: exact ? r.locality : `${r.locality} (approximate — locality centre)`,
+        area: r.areaLabel,
+        price: "type" in r.rent ? "On request" : `${formatPKR(r.rent.amountPKR)} / ${r.rent.term === "monthly" ? "month" : "year"}`,
+        isDemo: r.isDemo,
+      },
+    ];
+  });

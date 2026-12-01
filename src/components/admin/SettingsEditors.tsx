@@ -26,6 +26,7 @@ export function GlobalSettingsForm({ initial, locations }: { initial: Record<str
     { name: "contact.hours", label: "Business hours", type: "text" },
     { name: "contact.officeLat", label: "Office latitude", type: "number", step: 0.000001 },
     { name: "contact.officeLng", label: "Office longitude", type: "number", step: 0.000001 },
+    { name: "__officeLocation", label: "Office location on the map", type: "location", latName: "contact.officeLat", lngName: "contact.officeLng", hint: "Used by the Contact page map and directions." },
     { name: "social", label: "Social media links", type: "objectList", itemLabel: "Link", max: 12, fields: [{ name: "label", label: "Network", type: "text" }, { name: "href", label: "URL", type: "url" }] },
     { name: "ha", label: "Appearance", type: "heading", hint: "Colours apply site-wide. Keep strong contrast between background and text." },
     { name: "appearance.ink", label: "Primary background", type: "color" },

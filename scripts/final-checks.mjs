@@ -227,7 +227,7 @@ try {
     const priv = await one("SELECT p.id, ps.id AS sid, ps.content, ps.draft_content FROM pages p JOIN page_sections ps ON ps.page_id = p.id WHERE p.slug = 'privacy-policy'");
     const S = (v) => (typeof v === "string" ? v : JSON.stringify(v));
     cleanup.push(async () => {
-      await pool.query("UPDATE page_sections SET content = ?, draft_content = ?, dirty = 0 WHERE id = ?", [S(priv.content), S(priv.draft_content), priv.sid]);
+      await pool.query("UPDATE page_sections SET content = ?, draft_content = ?, dirty = ? WHERE id = ?", [S(priv.content), S(priv.draft_content), S(priv.draft_content) === S(priv.content) ? 0 : 1, priv.sid]);
     });
     await p.goto(`${BASE}/admin/policies/${priv.id}`, { waitUntil: "load" });
     const editor = p.locator(".ProseMirror");
@@ -320,13 +320,15 @@ try {
       check("revision restore puts the earlier version into the draft", after.dirty === 1 && after.body.includes(marker) && !after.body.includes(marker2));
       check("restored draft stays private until published", (await html("/privacy-policy")).includes(marker2));
     } else check("revision restore puts the earlier version into the draft", false, `${nRestore} Restore buttons`);
-    // put the original text back and publish it through the admin (refreshes the public cache)
-    await pool.query("UPDATE page_sections SET draft_content = ? WHERE id = ?", [S(priv.draft_content), priv.sid]);
+    // republish the ORIGINAL published text through the admin (refreshes the public cache) …
+    await pool.query("UPDATE page_sections SET draft_content = ? WHERE id = ?", [S(priv.content), priv.sid]);
     await p.goto(`${BASE}/admin/policies/${priv.id}`, { waitUntil: "load" });
     await p.click('button:has-text("Publish latest changes")');
     await toast("Published");
     const restored = await html("/privacy-policy");
     check("original policy text republished", !restored.includes(marker) && !restored.includes(marker2));
+    // … then put back any pending (unapproved) draft exactly as it was — never publish it
+    await pool.query("UPDATE page_sections SET draft_content = ?, dirty = ? WHERE id = ?", [S(priv.draft_content), S(priv.draft_content) === S(priv.content) ? 0 : 1, priv.sid]);
     check("no browser errors in the Policy Manager", errs.length === 0, errs.slice(0, 2).join(" | "));
     await p.screenshot({ path: `${OUT}/admin-policy-editor.png`, fullPage: true }).catch(() => {});
     await ctx.close();

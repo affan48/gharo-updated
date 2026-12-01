@@ -65,7 +65,9 @@ export const DEFAULT_POLICIES: DefaultPolicy[] = [
 <h2>6. Third-party services</h2>
 <ul>
 <li><strong>Hosting and email.</strong> Our hosting provider stores the website and its database; our email provider handles notification emails.</li>
-<li><strong>Map tiles.</strong> Interactive maps load map and satellite images directly from OpenFreeMap, EOX (Sentinel-2 cloudless imagery) and Amazon Web Services (terrain data). These providers receive your IP address and standard request information when the images load.</li>
+<li><strong>Google Maps Platform.</strong> Our interactive maps, 3D views and the Contact page map are provided by Google (Maps JavaScript API, Maps Embed API). When a map loads, Google receives your IP address and standard request information. If you use a location search box, the text you type is sent to Google Places to suggest locations. Google processes this information under the <a href="https://policies.google.com/privacy">Google Privacy Policy</a> and the <a href="https://cloud.google.com/maps-platform/terms">Google Maps Platform Terms</a>. Maps load only when you scroll to them or open them.</li>
+<li><strong>Open map data.</strong> When Google Maps is unavailable, maps load images from OpenFreeMap, EOX (Sentinel-2 cloudless imagery) and Amazon Web Services (terrain data). These providers receive your IP address and standard request information when the images load.</li>
+<li><strong>Your location.</strong> The “My location” button on the map page asks your browser for permission first; your position is used only to centre the map in your browser and is not sent to us.</li>
 <li><strong>WhatsApp.</strong> If you choose to contact us through a WhatsApp link, your conversation is handled by WhatsApp under its own privacy policy.</li>
 </ul>
 <h2>7. How long we keep information</h2>
@@ -169,7 +171,7 @@ ${contactLine}`,
     description: "The cookies and browser storage the Gharo Properties website actually uses — no analytics or advertising cookies.",
     intro: "This policy lists the cookies and similar technologies this website actually uses.",
     body: `<h2>1. Summary</h2>
-<p>For visitors browsing the public website, we set <strong>no cookies</strong>. We do not use analytics, advertising, profiling or social-media tracking cookies.</p>
+<p>For visitors browsing the public website, <strong>we</strong> set no cookies. We do not use analytics, advertising, profiling or social-media tracking cookies. Embedded Google maps may set Google’s own cookies (see section 4).</p>
 <h2>2. Browser storage used for all visitors</h2>
 <ul>
 <li><strong>gp-intro</strong> (session storage) — remembers that the introductory animation has already played during this visit, so it is not repeated on every page. It contains no personal information and is deleted when you close the browser tab.</li>
@@ -181,7 +183,7 @@ ${contactLine}`,
 <li><strong>__prerender_bypass</strong> — set only when a signed-in staff member previews unpublished content. Strictly necessary for that preview; ends with the browser session.</li>
 </ul>
 <h2>4. Third-party content</h2>
-<p>Interactive maps load images from OpenFreeMap, EOX and Amazon Web Services. These requests do not set cookies through our website, but the providers receive standard request information such as your IP address. If you follow a link to WhatsApp or another external website, that website’s own cookie policy applies.</p>
+<p>Interactive maps are provided by Google Maps Platform (and, as a fallback, by OpenFreeMap, EOX and Amazon Web Services). These services receive standard request information such as your IP address. The map on our Contact page is embedded from google.com; Google may set or read its own cookies inside that embedded map under the <a href="https://policies.google.com/technologies/cookies">Google cookie policy</a>. We do not control those cookies and do not receive information from them. If you follow a link to Google Maps, WhatsApp or another external website, that website’s own cookie policy applies.</p>
 <h2>5. Managing cookies and storage</h2>
 <p>You can clear or block cookies and site data in your browser settings. Blocking them will not affect the public website, although the introductory animation may play again.</p>
 <h2>6. Changes</h2>

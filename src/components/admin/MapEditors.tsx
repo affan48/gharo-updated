@@ -19,6 +19,7 @@ export function LocationForm({ isNew, initial, isPrimary }: { isNew: boolean; in
     { name: "kind", label: "Category", type: "select", options: o(KINDS) },
     { name: "lat", label: "Latitude", type: "number", step: 0.000001 },
     { name: "lng", label: "Longitude", type: "number", step: 0.000001 },
+    { name: "__location", label: "Pick on the map", type: "location", latName: "lat", lngName: "lng", hint: "Search, click or drag the pin — synchronised with latitude/longitude." },
     { name: "precision", label: "Position precision", type: "select", options: [{ value: "exact", label: "Mapped feature (exact)" }, { value: "approximate", label: "Approximate (locality only)" }] },
     { name: "infra_status", label: "Infrastructure status", type: "select", options: o(["existing", "under-construction", "planned"]) },
     { name: "h2", label: "Information panel", type: "heading" },

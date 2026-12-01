@@ -27,6 +27,7 @@ export default async function MapAdmin() {
         description="Locations, information panels, layers and the scroll-driven connectivity chapters. Gharo is the default primary focus."
         actions={
           <>
+            <LinkButton href="/admin/map/settings">Map settings</LinkButton>
             <LinkButton href="/admin/map/chapters">Connectivity chapters ({chapters ?? 0})</LinkButton>
             <LinkButton href="/admin/map/layers">Routes ({routes ?? 0}) & zones ({zones ?? 0})</LinkButton>
             <LinkButton href="/admin/map/locations/new" variant="primary">+ New location</LinkButton>

@@ -190,7 +190,7 @@ export async function restoreRevision(revisionId: string): Promise<ActionResult>
 /* ------------------------------ settings ------------------------------ */
 
 /** Saves part of the global settings (validated + merged). */
-async function patchSettings(perm: "settings" | "header_footer", keys: string[], input: Record<string, unknown>, label: string) {
+async function patchSettings(perm: "settings" | "header_footer" | "map", keys: string[], input: Record<string, unknown>, label: string) {
   const { staff, db } = await requireAction(perm);
   const current = ((await db.siteSetting.findUnique({ where: { id: "global" } }))?.value ?? {}) as Record<string, unknown>;
   const merged = { ...current };
@@ -219,6 +219,11 @@ export async function saveGlobalSettings(input: Record<string, unknown>): Promis
 
 export async function saveHeaderFooter(input: Record<string, unknown>): Promise<ActionResult> {
   return run(() => patchSettings("header_footer", ["header", "footer", "social"], input, "Header & footer"));
+}
+
+/** Google Maps / MapLibre configuration (no credentials — API keys stay in server environment variables). */
+export async function saveMapSettings(input: Record<string, unknown>): Promise<ActionResult> {
+  return run(() => patchSettings("map", ["maps"], input, "Map settings"));
 }
 
 export async function saveAnimationSettings(input: Record<string, unknown>): Promise<ActionResult> {

@@ -6,6 +6,7 @@ import type { ActionResult } from "@/lib/admin/result";
 import MediaPicker from "./MediaPicker";
 import dynamic from "next/dynamic";
 
+const LocationPicker = dynamic(() => import("./GoogleLocationPicker"), { ssr: false, loading: () => <div className="h-[380px] animate-pulse rounded-md border border-slate-200 bg-slate-50" /> });
 const RichTextEditor = dynamic(() => import("./RichTextEditor"), { ssr: false, loading: () => <div className="h-[400px] animate-pulse rounded-md border border-slate-200 bg-slate-50" /> });
 import GeoEditor from "./GeoEditor";
 
@@ -302,7 +303,8 @@ export type FieldSpec =
   | { name: string; label: string; type: "objectList"; fields: FieldSpec[]; itemLabel?: string; hint?: string; span?: 1 | 2; max?: number }
   | { name: string; label: string; type: "geo"; hint?: string; span?: 1 | 2; center?: [number, number] }
   | { name: string; label: string; type: "heading"; hint?: string }
-  | { name: string; label: string; type: "richtext"; hint?: string; span?: 1 | 2 };
+  | { name: string; label: string; type: "richtext"; hint?: string; span?: 1 | 2 }
+  | { name: string; label: string; type: "location"; latName: string; lngName: string; hint?: string; span?: 1 | 2 };
 
 export const getPath = (o: unknown, path: string): unknown => path.split(".").reduce<unknown>((a, k) => (a && typeof a === "object" ? (a as Record<string, unknown>)[k] : undefined), o);
 export function setPath<T extends object>(o: T, path: string, v: unknown): T {
@@ -334,7 +336,7 @@ export function Fields({ specs, value, onChange, errors = {} }: { specs: FieldSp
         const v = getPath(value, f.name);
         const set = (nv: unknown) => onChange(setPath(value, f.name, nv));
         const id = `f-${f.name}`;
-        const span = f.span === 1 ? "" : f.type === "textarea" || f.type === "richtext" || f.type === "objectList" || f.type === "mediaList" || f.type === "geo" || f.span === 2 ? "md:col-span-2" : "";
+        const span = f.span === 1 ? "" : f.type === "textarea" || f.type === "richtext" || f.type === "location" || f.type === "objectList" || f.type === "mediaList" || f.type === "geo" || f.span === 2 ? "md:col-span-2" : "";
         return (
           <div key={f.name} className={span}>
             {f.type !== "toggle" && (
@@ -363,6 +365,13 @@ export function Fields({ specs, value, onChange, errors = {} }: { specs: FieldSp
               </div>
             )}
             {f.type === "richtext" && <RichTextEditor id={id} value={String(v ?? "")} onChange={set} />}
+            {f.type === "location" && (
+              <LocationPicker
+                lat={Number(getPath(value, f.latName))}
+                lng={Number(getPath(value, f.lngName))}
+                onChange={(la, ln) => onChange(setPath(setPath(value, f.latName, la), f.lngName, ln))}
+              />
+            )}
             {f.type === "media" && <MediaPicker id={id} value={String(v ?? "")} onChange={set} accept={f.accept ?? "image"} />}
             {f.type === "mediaList" && <MediaList value={(v as string[]) ?? []} onChange={set} />}
             {f.type === "stringList" && <StringList value={(v as string[]) ?? []} onChange={set} max={f.max} />}

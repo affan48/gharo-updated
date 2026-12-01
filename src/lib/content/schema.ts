@@ -23,6 +23,16 @@ const hex = (d: string) => z.string().regex(/^#[0-9a-fA-F]{6}$/).catch(d);
 
 export const linkSchema = z.object({ label: s("", 80), href: url("/") });
 
+const MAP_MODES = ["inherit", "hybrid", "satellite", "roadmap", "3d"] as const;
+/** Per-surface map override: provider (inherit global / force Google / force MapLibre / hide), mode, height px (0 = default). */
+const mapSurface = (mode: (typeof MAP_MODES)[number], height: number) =>
+  obj({
+    provider: z.enum(["inherit", "google", "maplibre", "off"]).catch("inherit"),
+    mode: z.enum(MAP_MODES).catch(mode),
+    height: n(height, 0, 1400),
+  });
+export type MapSurfaceKey = "land" | "listings" | "property" | "rentals" | "mapPage" | "contact";
+
 export const settingsSchema = obj({
   brand: obj({
       name: s("Gharo Properties", 80),
@@ -93,8 +103,31 @@ export const settingsSchema = obj({
   map: obj({
       primaryLocationId: s("gharo", 80),
     }),
+  /** Google Maps / MapLibre configuration (Admin → Map & Locations → Map settings). No credentials here. */
+  maps: obj({
+      provider: z.enum(["google", "maplibre"]).catch("google"),
+      mode: z.enum(["hybrid", "satellite", "roadmap"]).catch("hybrid"),
+      lat: n(24.742, -90, 90),
+      lng: n(67.5931, -180, 180),
+      zoom: n(13, 3, 21),
+      range: n(6600, 200, 500_000),
+      tilt: n(0, 0, 80),
+      heading: n(0, -360, 360),
+      flyMs: n(3500, 0, 15_000),
+      controls: b(true),
+      markers: b(true),
+      surfaces: obj({
+        land: mapSurface("3d", 0),
+        listings: mapSurface("hybrid", 0),
+        property: mapSurface("hybrid", 0),
+        rentals: mapSurface("hybrid", 0),
+        mapPage: mapSurface("hybrid", 0),
+        contact: mapSurface("satellite", 0),
+      }),
+    }),
 });
 export type SiteSettings = z.output<typeof settingsSchema>;
+export type MapSettings = SiteSettings["maps"];
 export const parseSettings = (raw: unknown): SiteSettings => settingsSchema.parse(raw ?? {});
 
 /* ------------------------------ Navigation ------------------------------ */

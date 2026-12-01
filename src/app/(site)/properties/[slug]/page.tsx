@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import Gallery from "@/components/properties/Gallery";
 import PropertyCard from "@/components/properties/PropertyCard";
-import { PropertyMapLazy } from "@/components/map/LazyMaps";
+import PropertyLocation from "@/components/gmap/PropertyLocation";
 import LandCuttingLazy from "@/components/land/LandCuttingLazy";
 import MagneticButton from "@/components/ui/MagneticButton";
 import { DemoBadge, Eyebrow, Reveal, RevealText } from "@/components/ui/Reveal";
@@ -238,7 +238,7 @@ export default async function PropertyPage({ params }: { params: Promise<Params>
           <p className="mt-4 text-[11px] text-mist/70">Distances computed from OpenStreetMap geometry. Road distances are labelled “via N-5”.</p>
         </div>
         <div className="col-span-12 lg:col-span-7 lg:col-start-6">
-          <PropertyMapLazy lng={p.lng} lat={p.lat} zoom={13} polygon={p.parcel?.polygon} label={p.title} className="h-[50svh] min-h-[360px] md:h-[60svh] md:min-h-[420px]" />
+          <PropertyLocation lat={p.lat} lng={p.lng} label={p.title} polygon={p.parcel?.polygon} surveyed={p.parcel?.surveyed} />
         </div>
       </section>
 

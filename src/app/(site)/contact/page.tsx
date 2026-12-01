@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import EnquiryForm from "@/components/contact/EnquiryForm";
-import { PropertyMapLazy } from "@/components/map/LazyMaps";
+import ContactMap from "@/components/gmap/ContactMap";
 import { Eyebrow, Reveal, RevealText } from "@/components/ui/Reveal";
 import { getPageSections, getProperties, getRentals, getSeo, getSettings, pick } from "@/lib/content";
 import { defaultSeo } from "@/lib/content/defaults";
@@ -82,7 +82,7 @@ export default async function ContactPage({ searchParams }: { searchParams: SP }
         </div>
       </section>
       <section className="pad-x pb-20 md:pb-24" aria-label="Office location map">
-        <PropertyMapLazy lng={c.officeLng} lat={c.officeLat} zoom={11} label={c.isPlaceholder ? "Gharo (office location TBC)" : settings.brand.name} className="h-[45svh] min-h-[320px] md:h-[55svh] md:min-h-[380px]" />
+        <ContactMap />
       </section>
     </>
   );

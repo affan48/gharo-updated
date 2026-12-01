@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import SectionRenderer from "@/components/sections/SectionRenderer";
-import { InteractiveMapLazy } from "@/components/map/LazyMaps";
+import MapPageExplorer from "@/components/gmap/MapPageExplorer";
 import { Eyebrow, Reveal } from "@/components/ui/Reveal";
 import { corridor, dataSources } from "@/data/geo";
 import { kindLabel } from "@/data/locations";
@@ -23,7 +23,7 @@ export default async function MapPage() {
     mapEmbed: (
       <>
         <section className="pad-x" aria-label="Interactive map">
-          <InteractiveMapLazy properties={properties} />
+          <MapPageExplorer properties={properties} />
         </section>
 
         <section className="pad-x py-section grid grid-cols-12 gap-y-10" aria-labelledby="corridor-h">
