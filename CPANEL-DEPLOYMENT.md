@@ -65,8 +65,22 @@ cPanel → **Setup Node.js App → Create Application**:
 | `MAX_IMAGE_UPLOAD_MB` / `MAX_VIDEO_UPLOAD_MB` | `10` / `100` |
 | `DB_CONNECTION_LIMIT` | `5` (lower if your host limits connections) |
 | `SMTP_*`, `ENQUIRY_TO_EMAIL` | optional — see `.env.example` |
+| `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` | Maps JavaScript API browser key (2D/3D maps) — optional, see §5a |
+| `NEXT_PUBLIC_GOOGLE_MAPS_EMBED_API_KEY` | Maps Embed API browser key (Contact map) — optional |
+| `NEXT_PUBLIC_GOOGLE_PLACES_API_KEY` | Places API (New) browser key (location search) — optional |
+| `NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID` | optional production Map ID |
 
 URL-encode special characters in the DB password (`@`→`%40`, `:`→`%3A`, `/`→`%2F`, `#`→`%23`, `?`→`%3F`, `%`→`%25`). Alternatively put the variables in a `.env` file in the application root with permissions `600`.
+
+## 5a. Google Maps (optional, recommended)
+
+Full details: [GOOGLE-MAPS-SETUP.md](GOOGLE-MAPS-SETUP.md) and [GOOGLE-MAPS-API-USAGE.md](GOOGLE-MAPS-API-USAGE.md).
+
+1. In Google Cloud Console enable **Maps JavaScript API**, **Maps Embed API** and **Places API (New)**, and link a billing account.
+2. Create (or **rotate** — the development keys were shared and must be replaced) three browser keys, each restricted to its own API and to the production referrers `https://yourdomain.com/*` and `https://www.yourdomain.com/*`.
+3. Optionally create a Map ID and set `NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID`.
+4. Set the variables in the app's environment **before building** — they are compiled into the site; changing them later requires `npm run build` + restart.
+5. Set daily quotas and budget alerts (alerts do not stop charges; quotas do). Without keys, or if Google fails, the site uses the open-data MapLibre maps automatically.
 
 ## 6. Install dependencies and build — on the server
 
@@ -115,6 +129,7 @@ Private survey/title documents live in `UPLOAD_DIR/survey-documents` and `privat
 - [ ] Submit a test enquiry on `/contact`; it appears in **Admin → Enquiries** (and arrives by email if SMTP is set). Delete it afterwards.
 - [ ] Edit a policy, save the draft (not visible publicly), publish (visible immediately).
 - [ ] `https://yourdomain.com/media/survey-documents/x` returns 404; `/api/admin/media` returns 401 when signed out.
+- [ ] Google Maps: the homepage land explorer shows Google 3D imagery and flies to the land; `/properties` Map view, a property's location map, `/map` (with place search) and the `/contact` embed show Google imagery; Admin → Map & Locations → Map settings → **Run live check** reports success. No `RefererNotAllowedMapError` in the browser console.
 - [ ] Browser console on the homepage shows no errors.
 
 ## 11. Backups and restore

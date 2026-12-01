@@ -92,7 +92,8 @@ try {
     await p.screenshot({ path: `${OUT}/${tag}-land-explorer-hybrid.png`, timeout: 90000 }).catch(() => {});
     if (!mobile) {
       await p.click('[role="toolbar"] button:text-is("Architectural")').catch(() => {});
-      await p.waitForTimeout(5000);
+      // the MapLibre explorer loads on demand; under software WebGL this can take ~15–20 s
+      await p.waitForSelector(".maplibregl-map", { state: "attached", timeout: 30000 }).catch(() => {});
       check(`[desktop] Architectural mode uses the existing MapLibre explorer`, (await googleState(p)).maplibre >= 1);
     }
     check(`[${tag}] no runtime / Google errors on the homepage`, errs.length === 0, errs.slice(0, 3).join(" | "));
@@ -138,10 +139,12 @@ try {
     const p = await ctx.newPage();
     const errs = watch(p);
     await p.goto(BASE + "/properties/gharo-n5-industrial-frontage", { waitUntil: "load" });
+    await p.waitForTimeout(3500); // let Lenis initialise first (it resets scroll on mount)
     const loc = p.locator('[aria-label^="Map — "]').first();
-    await p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight * 0.45));
-    await loc.scrollIntoViewIfNeeded({ timeout: 20000 }).catch(() => {});
-    await p.waitForTimeout(7000);
+    await p.locator('a:has-text("Open in Google Maps")').first().scrollIntoViewIfNeeded({ timeout: 20000 }).catch(() => {});
+    await p.waitForSelector('[aria-label^="Map — "] .gm-style img', { state: "attached", timeout: 25000 }).catch(() => {});
+    await loc.scrollIntoViewIfNeeded({ timeout: 10000 }).catch(() => {});
+    await p.waitForTimeout(3000);
     const s = await googleState(p);
     const polys = await p.evaluate(() => document.querySelectorAll(".gm-style svg path, .gm-style canvas").length);
     check(`[${tag}] property detail shows a Google map`, s.map2d >= 1 && s.tiles > 0, `${s.tiles} tiles`);

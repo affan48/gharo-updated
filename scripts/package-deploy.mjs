@@ -16,7 +16,7 @@ import path from "node:path";
 const root = process.cwd();
 const date = new Date().toISOString().slice(0, 10).replace(/-/g, "");
 const outDir = path.join(root, "deploy");
-const name = `gharo-properties-cpanel-${date}`;
+const name = process.env.PACKAGE_NAME || `gharo-properties-cpanel-${date}`;
 const staging = path.join(outDir, name);
 const zip = path.join(outDir, `${name}.zip`);
 
@@ -36,7 +36,7 @@ const EXCLUDE = [
   /^\.vscode\/launch\.json$/,
   /^\.claude\//,
   // browser/visual test tooling and geodata pipelines are not needed on the server
-  /^scripts\/(smoke|flows|responsive|admin-test|integration-test|screens|devdb|fetch-geodata|build-assets|final-checks|perf|dev-check)\.mjs$/,
+  /^scripts\/(smoke|flows|responsive|admin-test|integration-test|screens|devdb|fetch-geodata|build-assets|final-checks|perf|dev-check|google-site-check|google-live-check|link-audit|authz-audit)\.mjs$/,
   /^scripts\/run-all-tests\.sh$/,
 ];
 const KEEP_IMAGES_UNDER = /^public\//; // site assets are needed; screenshots elsewhere are not
@@ -64,7 +64,7 @@ for (const file of [".env.local", ".env", ".devdb/credentials.local"]) {
     const m = /^([A-Z0-9_]+)=(.*)$/.exec(line.trim());
     if (!m) continue;
     const v = m[2].replace(/^["']|["']$/g, "");
-    if (/(PASSWORD|SECRET|PASS|DATABASE_URL)/.test(m[1]) && v.length >= 8) secrets.push({ key: m[1], value: v });
+    if (/(PASSWORD|SECRET|PASS|DATABASE_URL|API_KEY|_KEY$)/.test(m[1]) && v.length >= 8) secrets.push({ key: m[1], value: v });
     if (m[1] === "DATABASE_URL") {
       try {
         const pw = decodeURIComponent(new URL(v).password);

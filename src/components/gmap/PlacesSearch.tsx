@@ -17,7 +17,8 @@ const newToken = () => (typeof crypto !== "undefined" && "randomUUID" in crypto 
 /**
  * Location search via Places API (New) with the dedicated browser Places key.
  * Cost controls: debounced (250 ms) Autocomplete requests share ONE session token, which ends with a single
- * Place Details call requesting only id/location/displayName/formattedAddress (Essentials fields).
+ * Place Details call requesting only id/location/formattedAddress (Essentials fields; the name comes from
+ * the suggestion, because displayName would bill the Place Details Pro SKU).
  * Results are biased (not restricted) towards the Gharo corridor; in-flight requests are aborted and
  * repeated queries are served from an in-memory cache.
  */
@@ -92,11 +93,11 @@ export default function PlacesSearch({
     setQ(s.main);
     try {
       const res = await fetch(`${ENDPOINT}/places/${encodeURIComponent(s.placeId)}?sessionToken=${encodeURIComponent(token.current)}`, {
-        headers: { "X-Goog-Api-Key": PLACES_KEY, "X-Goog-FieldMask": "id,location,displayName,formattedAddress" },
+        headers: { "X-Goog-Api-Key": PLACES_KEY, "X-Goog-FieldMask": "id,location,formattedAddress" /* Essentials fields only — displayName would bill the Pro SKU */ },
       });
       const j = await res.json();
       if (!res.ok || !j.location) throw new Error("Could not load that place.");
-      onPick({ placeId: j.id, name: j.displayName?.text ?? s.main, address: j.formattedAddress ?? s.secondary, lat: j.location.latitude, lng: j.location.longitude });
+      onPick({ placeId: j.id, name: s.main, address: j.formattedAddress ?? s.secondary, lat: j.location.latitude, lng: j.location.longitude });
     } catch (e) {
       setError((e as Error).message);
     } finally {
