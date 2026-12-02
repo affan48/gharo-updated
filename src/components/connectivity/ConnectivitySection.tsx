@@ -15,10 +15,14 @@ import { headlineLines, type SectionContent } from "@/lib/content/schema";
 import { formatCoord } from "@/lib/geo";
 import { chapterKeyframes } from "./chapterKeys";
 import LocationPanel from "./LocationPanel";
+import { LAYER_COLORS } from "@/lib/geo-layers";
+
+/** Chapter numbers follow the published order (01, 02 …), so adding/reordering chapters renumbers automatically. */
+const num = (i: number) => String(i + 1).padStart(2, "0");
 
 const ConnectivityCanvas = dynamic(() => import("./ConnectivityCanvas"), { ssr: false });
 
-function Legend({ collapsible }: { collapsible: boolean }) {
+function Legend({ collapsible, cpec = true }: { collapsible: boolean; cpec?: boolean }) {
   const [open, setOpen] = useState(!collapsible);
   return (
     <div className="pointer-events-auto border hairline bg-ink/80 text-[11px] text-bone/80 backdrop-blur-sm">
@@ -36,8 +40,14 @@ function Legend({ collapsible }: { collapsible: boolean }) {
           <li className="flex items-center gap-3"><span className="h-2.5 w-2.5 rounded-full bg-gold ring-2 ring-gold/30" /> Gharo — primary location</li>
           <li className="flex items-center gap-3"><span className="h-[2px] w-6 bg-gold" /> N-5 corridor (existing, OSM)</li>
           <li className="flex items-center gap-3"><span className="h-px w-6 bg-mist" /> M-9 motorway (existing)</li>
-          <li className="flex items-center gap-3"><span className="w-6 border-t border-dashed border-gold" /> Planned (shown only when verified)</li>
-          <li className="flex items-center gap-3"><span className="h-2.5 w-2.5 border border-mist" /> Industrial / port zone</li>
+          {cpec && (
+            <>
+              <li className="flex items-center gap-3"><span className="h-px w-6" style={{ background: LAYER_COLORS.rail }} /> Railway — ML-1 main line (existing)</li>
+              <li className="flex items-center gap-3"><span className="w-6 border-t border-dashed" style={{ borderColor: LAYER_COLORS.cpec }} /> CPEC / proposed (dashed)</li>
+              <li className="flex items-center gap-3"><span className="h-2.5 w-2.5 border" style={{ borderColor: LAYER_COLORS.cpec, background: `${LAYER_COLORS.cpec}33` }} /> CPEC project zone</li>
+            </>
+          )}
+          <li className="flex items-center gap-3"><span className="h-2.5 w-2.5 border border-mist bg-mist/10" /> Industrial / port zone</li>
           <li className="flex items-center gap-3"><span className="h-2 w-2 rounded-full border border-dashed border-gold" /> In development / approximate</li>
         </ul>
       )}
@@ -58,12 +68,16 @@ export default function ConnectivitySection({ content: c }: { content: SectionCo
   const reduced = useReducedMotion();
   const mobile = useIsMobile();
   const lenis = useLenis();
-  const { chapters, locations } = useSiteData();
+  const { chapters, locations, settings } = useSiteData();
+  const rm = settings.regionalMap;
+  const layerOpts = useMemo(() => ({ routes: rm.routes, zones: rm.zones, cpec: rm.cpecLayer, speed: rm.speed }), [rm.routes, rm.zones, rm.cpecLayer, rm.speed]);
+  const defaultIdx = rm.defaultChapter > 0 ? Math.min(rm.defaultChapter, chapters.length) : 0;
   const primary = usePrimaryLocation();
   const scale = usePinnedScale(mobile);
   const keys = useMemo(() => chapterKeyframes(chapters, mobile), [chapters, mobile]);
   const section = useRef<HTMLElement>(null);
-  const progress = useRef(reduced ? 1 : 0);
+  const reducedProgress = defaultIdx > 0 && keys.length > 1 ? defaultIdx / (keys.length - 1) : 1;
+  const progress = useRef(reduced ? reducedProgress : 0);
   const [stage, setStage] = useState(0);
   const [interactive, setInteractive] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
@@ -72,7 +86,7 @@ export default function ConnectivitySection({ content: c }: { content: SectionCo
   useGSAP(
     () => {
       if (reduced || !section.current) {
-        progress.current = 1;
+        progress.current = reducedProgress;
         return;
       }
       const st = ScrollTrigger.create({
@@ -83,7 +97,7 @@ export default function ConnectivitySection({ content: c }: { content: SectionCo
       });
       return () => st.kill();
     },
-    { dependencies: [reduced, keys.length] }
+    { dependencies: [reduced, keys.length, reducedProgress] }
   );
 
   const enter = useCallback(() => {
@@ -112,6 +126,7 @@ export default function ConnectivitySection({ content: c }: { content: SectionCo
   const perStage = (mobile ? 62 : 82) * scale;
   const sel = locations.find((l) => l.id === selected) ?? null;
 
+  if (!rm.visible) return null;
   return (
     <section
       ref={section}
@@ -138,6 +153,9 @@ export default function ConnectivitySection({ content: c }: { content: SectionCo
               onStage={setStage}
               mobile={mobile}
               fallback={<Fallback />}
+              layerOpts={layerOpts}
+              showMarkers={rm.markers}
+              resetIndex={defaultIdx}
             />
           </ErrorBoundary>
           </MountWhenNear>
@@ -186,9 +204,10 @@ export default function ConnectivitySection({ content: c }: { content: SectionCo
                         ch && (
                           <>
                             <p className="t-coord text-gold">
-                              Chapter {ch.n} / {String(chapters.length).padStart(2, "0")}
+                              Chapter {num(chapterIdx)} / {num(chapters.length - 1)}
                             </p>
                             <h3 className="t-sub mt-1.5">{ch.title}</h3>
+                            {ch.subtitle && <p className="mt-1 font-display text-lg font-light text-bone/90">{ch.subtitle}</p>}
                             <p className="mt-1.5 text-sm text-mist">{ch.text}</p>
                             {ch.facts.length > 0 && (
                               <ul className="mt-3 space-y-1 text-[12.5px] text-bone/85">
@@ -219,7 +238,7 @@ export default function ConnectivitySection({ content: c }: { content: SectionCo
                   </AnimatePresence>
                 </div>
                 <div className="hidden flex-col items-end gap-4 md:flex">
-                  <Legend collapsible={false} />
+                  {rm.legend && <Legend collapsible={false} cpec={rm.cpecLayer} />}
                 </div>
               </div>
             </div>
@@ -228,7 +247,7 @@ export default function ConnectivitySection({ content: c }: { content: SectionCo
             <ol className="pointer-events-none absolute right-[var(--pad)] top-1/2 hidden -translate-y-1/2 flex-col gap-2.5 lg:flex" aria-hidden>
               {chapters.map((x, i) => (
                 <li key={x.id} className="flex items-center justify-end gap-3">
-                  <span className={`t-coord transition-colors duration-500 ${i === chapterIdx && !isIntro ? "text-gold" : "text-mist/40"}`}>{x.n}</span>
+                  <span className={`t-coord transition-colors duration-500 ${i === chapterIdx && !isIntro ? "text-gold" : "text-mist/40"}`}>{num(i)}</span>
                   <span className={`h-px transition-all duration-700 ${i === chapterIdx && !isIntro ? "w-10 bg-gold" : "w-4 bg-line"}`} />
                 </li>
               ))}
@@ -259,13 +278,13 @@ export default function ConnectivitySection({ content: c }: { content: SectionCo
             </div>
             <div className="pad-x absolute bottom-6 right-0 hidden flex-col items-end gap-4 md:flex">
               <LocationPanel location={sel} primary={primary} onClose={() => setSelected(null)} />
-              {!sel && <Legend collapsible />}
+              {!sel && rm.legend && <Legend collapsible cpec={rm.cpecLayer} />}
             </div>
             <div className="md:hidden">
               <LocationPanel location={sel} primary={primary} onClose={() => setSelected(null)} />
-              {!sel && (
+              {!sel && rm.legend && (
                 <div className="pad-x absolute bottom-4 left-0">
-                  <Legend collapsible />
+                  <Legend collapsible cpec={rm.cpecLayer} />
                 </div>
               )}
             </div>

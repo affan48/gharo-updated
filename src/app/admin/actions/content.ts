@@ -226,6 +226,30 @@ export async function saveMapSettings(input: Record<string, unknown>): Promise<A
   return run(() => patchSettings("map", ["maps"], input, "Map settings"));
 }
 
+export async function saveRegionalMapSettings(input: Record<string, unknown>): Promise<ActionResult> {
+  return run(() => patchSettings("map", ["regionalMap"], input, "Regional connectivity settings"));
+}
+export async function saveLandExplorerSettings(input: Record<string, unknown>): Promise<ActionResult> {
+  return run(() => patchSettings("map", ["landExplorer"], input, "Land explorer settings"));
+}
+/**
+ * "Retry Google now" (Admin -> Maps -> API Health): bumps maps.recoveryEpoch. Each browser clears its map circuit
+ * breakers once on its next page view and makes ONE controlled attempt. No Google request is made from here.
+ */
+export async function recoverGoogleMaps(): Promise<ActionResult> {
+  return run(async () => {
+    const { staff, db } = await requireAction("map");
+    const current = ((await db.siteSetting.findUnique({ where: { id: "global" } }))?.value ?? {}) as Record<string, unknown>;
+    const maps = { ...((current.maps as object) ?? {}), recoveryEpoch: Date.now() };
+    const { animation, ...rest } = settingsSchema.parse({ ...current, maps });
+    void animation;
+    await db.siteSetting.upsert({ where: { id: "global" }, create: { id: "global", value: json(rest), updatedBy: staff.id }, update: { value: json(rest), updatedBy: staff.id } });
+    await audit(db, staff, "maps.recover", "settings", "maps.recoveryEpoch");
+    invalidate("settings");
+    return ok("Recovery requested - visitors' browsers will re-check Google Maps once on their next page view.");
+  });
+}
+
 export async function saveAnimationSettings(input: Record<string, unknown>): Promise<ActionResult> {
   return run(async () => {
     const { staff, db } = await requireAction("animation");

@@ -59,15 +59,44 @@ Changing a page's URL automatically creates a permanent redirect from the old ad
   - **Images:** the *Featured image* is shown first in the property hero and on listing cards. *Gallery images* follow it in the hero slider: add each by uploading or choosing from the media library, then write alt text, reorder with ←/→, *Replace* or remove (✕).
   - **Location:** *Location name* (e.g. "Gharo, District Thatta"), optional *Full address*, and latitude/longitude, which stay in sync with the satellite picker (search a place, click the map or drag the pin, or type the numbers). Leaving coordinates at 0, 0 shows "Location unavailable" instead of a map.
   - **Boundary (optional):** draw, edit, import GeoJSON/KML or paste coordinates; *Clear* removes it. A boundary is drawn on the property map with its provenance label; it never creates plots.
-  - **Property map:** each property page has one map. If a Land Cutting project with plots is linked to the property (Admin → Land projects), it shows the Land Cutting Explorer ("Fly to the land and explore its layout"); otherwise it shows the property location ("Explore the Property Location") with the marker and boundary, if any. Saving updates the live page immediately — no rebuild.
+  - **Map & Location:** Deh and District (shown in the explorer panel); *Show on Land Explorer*, *Show on Properties listing*, *Show on Location map*; *Featured in explorer* and *Explorer order*; *Show marker / boundary / label*; *Enable subdivision* (off by default) and an optional camera (range, tilt, heading, zoom). The location picker also accepts a pasted full Google Maps URL, decimal coordinates or degrees-minutes-seconds (short `maps.app.goo.gl` links cannot be read — open them and copy the full address-bar URL). When Google is unavailable the picker switches to an open-data satellite map.
+  - **Property map:** each property page has one map, always centred on the property's own coordinates (never a substitute location). The Land Cutting (subdivision) Explorer appears only when **Enable subdivision** is on *and* a Land Cutting project with plots is linked to the property; otherwise the page shows "Explore the Property Location" with the marker and, unless *Show boundary* is off, the saved boundary. Saving updates the live page immediately — no rebuild.
 - **Rental Listings:** rent or *on request*, term, facilities, gallery, availability.
 - **Land Cutting Manager:** draw or import (GeoJSON/KML) the outer boundary and plots. Changing a plot's availability updates the public satellite explorer immediately. **Survey documents** uploaded here are private: they can only be downloaded by signed-in staff with the Land permission.
 
 Demonstration listings carry a "Demonstration" badge on the site until you replace them.
 
-## Map & Locations
+## Maps
 
-Locations (with sources and verification dates), the primary map focus (Gharo by default), routes and zones, and the eight **connectivity chapters** that drive the homepage's scroll story (camera target, distance, tilt, rotation, labels and facts). Area figures require a unit, a scope and a source URL; planned or under-construction items require an official source.
+Admin → **Maps** has four pages.
+
+### Regional Connectivity (`/admin/map`)
+
+The homepage's cinematic connectivity map.
+
+- **Regional map display:** show/hide the map, legend, markers, routes, zones and CPEC/proposed layers; route animation speed (0.25–3×); the default chapter used for reduced motion and the interactive *Reset*.
+- **Locations:** name, category, heading, significance, relation to the primary location, status, precision, source and verification date. CPEC or proposed items cannot be saved without an official source URL and a verification date.
+- **Routes & zones (`/admin/map/layers`):** draw a route or zone on the map, drag vertices, insert a vertex with the mid-point handles, right-click a vertex to remove it, *Undo / Redo*, import GeoJSON/KML, and validation (self-intersection, closed rings, coordinate ranges). Style: category (existing / supporting / CPEC / proposed / under construction), mode (road, motorway, rail…), colour, width, dashed, animated and animation duration. Multi-part routes are supported (*Add part*). Only add CPEC routes from an official, verifiable source — nothing is inferred.
+- **Connectivity chapters (`/admin/map/chapters`):** title, subtitle, facts, camera target, distance, tilt, heading and duration (each within safe limits), visible labels, emphasised routes and zones. Reorder with ↑ ↓ (1–16 chapters); numbering (01, 02 …) follows the order automatically. Hidden chapters are kept as drafts. Use *Preview* to open the homepage at the map.
+
+### Land Explorer (`/admin/map-explorer`)
+
+The homepage's **Interactive Land Explorer** (section 06), driven entirely by the property records — there is no separate demo data.
+
+- **Properties table:** search and filter; toggle *Published*, *On explorer* and *Featured*; set the order; *Edit* opens the property's Map & Location fields. *Preview* opens `/#land-explorer`.
+- **Settings:** default mode (3D, Hybrid, Satellite, Street), opening camera, the property opened after the intro, auto-fit, fly duration, marker style (pin, dot, label), clustering, boundary colour and opacity, and whether filters, the property list, prices and documentation status are shown.
+- A property appears on the explorer only when it is published, has valid coordinates and *Show on Land Explorer* is on. With none, visitors see "New land opportunities coming soon." Plots appear only for properties with *Enable subdivision* on and a linked Land Cutting project.
+
+### API Health & Usage (`/admin/map-health`)
+
+- Status of each provider (Google 2D, Google 3D, Places, Embed, MapLibre satellite, MapLibre terrain) as reported by visitors' browsers: Available, Quota exhausted, Configuration / key restriction, Temporarily unavailable, Recovering, and whether the fallback is active.
+- **Local counters** (initialisations per 24 h / 7 days) are best-effort browser reports. They are **not** Google's official usage or billing figures.
+- **Official quota metrics unavailable** here — use the link to Google Cloud Console → Google Maps Platform → Metrics. Quotas and billing are managed only in Google Cloud; this page never changes them.
+- **Retry Google now:** after fixing a key or when a quota has reset. Each visitor's browser makes one fresh attempt on its next page view; if Google still fails, the fallback returns with a longer cooldown. There is no automatic polling.
+
+### General Map Settings (`/admin/map/settings`)
+
+Map provider (Google or open-data only), default camera and per-page map behaviour.
 
 ## Media Library
 

@@ -124,6 +124,45 @@ export const settingsSchema = obj({
         mapPage: mapSurface("hybrid", 0),
         contact: mapSurface("satellite", 0),
       }),
+      /** Bumped by Admin → Maps → API Health → "Retry Google now": clients clear their circuit breaker once. */
+      recoveryEpoch: n(0, 0, Number.MAX_SAFE_INTEGER),
+    }),
+  /** Cinematic Regional Connectivity map (Three.js; Admin → Maps → Regional Connectivity → Settings). */
+  regionalMap: obj({
+      visible: b(true),
+      legend: b(true),
+      markers: b(true),
+      routes: b(true),
+      zones: b(true),
+      cpecLayer: b(true),
+      /** Route-draw animation speed multiplier. */
+      speed: n(1, 0.25, 3),
+      /** Chapter shown with reduced motion and targeted by "Reset" in the interactive map (0 = last chapter). */
+      defaultChapter: n(0, 0, 30),
+    }),
+  /** Homepage Interactive Land Explorer (Admin → Maps → Land Explorer → Settings). Heading/description live in the section content. */
+  landExplorer: obj({
+      visible: b(true),
+      mode: z.enum(["3d", "hybrid", "satellite", "roadmap"]).catch("3d"),
+      lat: n(24.75, -90, 90),
+      lng: n(67.56, -180, 180),
+      zoom: n(11, 3, 21),
+      range: n(22000, 200, 500_000),
+      tilt: n(55, 0, 80),
+      heading: n(0, -360, 360),
+      /** Property id opened on load ("" = overview). */
+      featuredId: s("", 80),
+      autoFit: b(true),
+      flyMs: n(2600, 0, 15_000),
+      markerStyle: z.enum(["pin", "dot", "label"]).catch("pin"),
+      cluster: b(true),
+      boundaryColor: hex("#B9A17C"),
+      boundaryOpacity: n(0.18, 0, 0.8),
+      showBoundaries: b(true),
+      showFilters: b(true),
+      showList: b(true),
+      showPrice: b(true),
+      showDocuments: b(true),
     }),
 });
 export type SiteSettings = z.output<typeof settingsSchema>;
@@ -175,7 +214,7 @@ export const SECTION_TYPE_LABEL: Record<SectionType, string> = {
   connectivity: "Gharo connectivity map",
   why: "Why Gharo (horizontal chapters)",
   featured: "Featured properties",
-  landExplorer: "Land cutting explorer",
+  landExplorer: "Interactive land explorer",
   services: "Services list",
   philosophy: "Investment philosophy",
   cta: "Call to action",
@@ -281,6 +320,7 @@ export const chapterSchema = z.object({
   id: s(""),
   n: s("01", 4),
   title: s("", 80),
+  subtitle: s("", 160),
   text: s("", 400),
   facts: z.array(z.string().max(160)).max(4).catch([]),
   targetLng: n(67.58, 60, 75),
@@ -291,7 +331,10 @@ export const chapterSchema = z.object({
   mobileDistance: n(0, 0, 200),
   route: n(0, 0, 1),
   labels: z.array(z.string().max(80)).max(30).catch([]),
-  zones: z.array(z.enum(["industrial", "port", "energy", "wind", "heritage"])).catch([]),
+  /** zone kinds (industrial, port, energy, wind, heritage) and/or individual zone ids */
+  zones: z.array(z.string().max(80)).max(30).catch([]),
+  /** route ids emphasised (and animated, if enabled) in this chapter; empty = every route at normal weight */
+  routes: z.array(z.string().max(80)).max(20).catch([]),
   focusLocationId: s("", 80),
   duration: n(1, 0.4, 3),
   position: n(0),

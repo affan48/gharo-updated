@@ -2,6 +2,9 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { directionsUrl, googleStatus, loadGoogle, MAP_ID, openInMapsUrl, reportGoogleFailure, supportsWebGL2 } from "@/lib/google/maps";
+import { begin, canUse, fail as healthFail, health, ok, useMapHealth } from "@/lib/maps/health";
+
+const broken = (p: "g2d" | "g3d") => ["quota", "unavailable", "temporary"].includes(health(p).state);
 
 export type Mode2D = "hybrid" | "satellite" | "roadmap";
 export type AnyMode = Mode2D | "3d";
@@ -26,8 +29,10 @@ export function useGoogleMap2D(ref: React.RefObject<HTMLDivElement | null>, init
   const [map, setMap] = useState<google.maps.Map | null>(null);
   const [failed, setFailed] = useState(false);
   const first = useRef(init);
+  useMapHealth(); // re-render when the breaker opens (e.g. quota exhausted mid-session) → hand over once
   useEffect(() => {
     if (!enabled) return; // each map load is billable — create only when actually shown
+    if (!canUse("g2d")) return; // breaker open: do not request Google 2D at all this page view
     let cancelled = false;
     let m: google.maps.Map | null = null;
     let watch = 0;
@@ -45,6 +50,7 @@ export function useGoogleMap2D(ref: React.RefObject<HTMLDivElement | null>, init
       host = document.createElement("div");
       host.style.cssText = "width:100%;height:100%";
       el.appendChild(host);
+      begin("g2d");
       m = new maps.Map(host, {
         center: i.center,
         zoom: i.zoom,
@@ -69,7 +75,10 @@ export function useGoogleMap2D(ref: React.RefObject<HTMLDivElement | null>, init
       let visibleSecs = 0;
       const mm = m;
       google.maps.event.addListenerOnce(m, "tilesloaded", () => {
+        // a quota/auth error can still arrive with the first (error) tiles — only count it if the breaker is closed
+        if (broken("g2d")) return;
         tiles = true;
+        ok("g2d");
         if (!cancelled) setMap(mm);
       });
       watch = window.setInterval(() => {
@@ -78,7 +87,7 @@ export function useGoogleMap2D(ref: React.RefObject<HTMLDivElement | null>, init
         const overlay = !!el.querySelector(".gm-err-container, .gm-err-message");
         if (overlay || visibleSecs > 20) {
           window.clearInterval(watch);
-          reportGoogleFailure(overlay ? "Google Maps returned an error for this key (quota, billing or restriction)" : "Google map tiles did not load");
+          reportGoogleFailure(overlay ? "Google Maps showed its error overlay (quota, billing or restriction)" : "Google map tiles did not load within 20 s", "g2d", "temporary");
           setFailed(true);
         }
       }, 1000);
@@ -89,10 +98,10 @@ export function useGoogleMap2D(ref: React.RefObject<HTMLDivElement | null>, init
       if (m) google.maps.event.clearInstanceListeners(m);
       // After an auth/quota failure Google keeps running queued work against its DOM; removing the node makes
       // that work throw (getRootNode/setAttribute of undefined). Park it off-screen for the rest of the page view.
-      if (host && googleStatus() === "failed") parkGoogleHost(host);
+      if (host && (googleStatus() === "failed" || broken("g2d"))) parkGoogleHost(host);
     };
   }, [ref, enabled]);
-  return { map, failed };
+  return { map, failed: failed || (enabled && !canUse("g2d")) };
 }
 
 /** Creates ONE Google 3D map (Map3DElement) inside the container. Requires WebGL2. */
@@ -100,33 +109,58 @@ export function useGoogleMap3D(ref: React.RefObject<HTMLDivElement | null>, init
   const [map3d, setMap3d] = useState<google.maps.maps3d.Map3DElement | null>(null);
   const [failed, setFailed] = useState(false);
   const first = useRef(init);
+  useMapHealth();
   useEffect(() => {
     if (!enabled) return;
+    if (!canUse("g3d")) return;
     let cancelled = false;
     let el: google.maps.maps3d.Map3DElement | null = null;
+    let watch = 0;
     (async () => {
-      if (!supportsWebGL2()) return setFailed(true);
+      if (!supportsWebGL2()) {
+        healthFail("g3d", "unsupported", "WebGL2 is not available on this device");
+        return setFailed(true);
+      }
       const lib = await loadGoogle("maps3d");
       if (cancelled) return;
-      if (!lib || !ref.current) return setFailed(true);
+      if (!lib || !ref.current || broken("g3d")) return setFailed(true);
+      begin("g3d");
       const i = first.current;
       el = new lib.Map3DElement({ center: { ...i.center, altitude: 0 }, range: i.range, tilt: i.tilt, heading: i.heading, mode: i.mode, gestureHandling: "COOPERATIVE" } as google.maps.maps3d.Map3DElementOptions);
       el.style.cssText = "display:block;width:100%;height:100%";
       // a rejected key (referrer/API/billing/quota) surfaces here, not via gm_authFailure: fall back everywhere
       el.addEventListener("gmp-error", () => {
-        reportGoogleFailure("Google 3D map error (key, referrer restriction, billing or quota)");
+        reportGoogleFailure("Google 3D map reported gmp-error (key, restriction, billing or quota)", "g3d", "temporary");
         setFailed(true);
       });
+      // "rendered" = the 3D scene reached a steady state at least once (not merely the script loading)
+      let steady = false;
+      el.addEventListener("gmp-steadychange", (e) => {
+        if (steady || !(e as Event & { isSteady?: boolean }).isSteady || broken("g3d")) return;
+        steady = true;
+        ok("g3d");
+      });
+      let visibleSecs = 0;
+      watch = window.setInterval(() => {
+        if (steady) return window.clearInterval(watch);
+        if (document.visibilityState === "visible") visibleSecs++;
+        if (visibleSecs > 25) {
+          window.clearInterval(watch);
+          reportGoogleFailure("Google 3D map did not finish rendering within 25 s", "g3d", "temporary");
+          setFailed(true);
+        }
+      }, 1000);
       ref.current.append(el);
       setMap3d(el);
     })();
     return () => {
       cancelled = true;
+      window.clearInterval(watch);
       el?.stopCameraAnimation?.();
       el?.remove();
     };
   }, [ref, enabled]);
-  return { map3d, failed };
+  return { map3d, failed: failed || (enabled && !canUse("g3d")) };
 }
 
 /* ------------------------------ UI pieces ------------------------------ */

@@ -8,15 +8,19 @@ export const metadata = { title: "Routes & zones" };
 export default async function LayersAdmin() {
   const { db } = await requirePage("map");
   const [routes, zones] = await Promise.all([
-    db.mapRoute.findMany({ orderBy: { name: "asc" }, select: { id: true, ref: true, name: true, infraStatus: true, sourceUrl: true, visible: true, status: true } }).then(rows),
-    db.mapZone.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, kind: true, infraStatus: true, sourceUrl: true, visible: true, status: true } }).then(rows),
+    db.mapRoute
+      .findMany({ orderBy: { name: "asc" }, select: { id: true, ref: true, name: true, infraStatus: true, sourceUrl: true, visible: true, status: true, category: true, mode: true, summary: true, color: true, width: true, dashed: true, animated: true, animMs: true, lines: true } })
+      .then(rows),
+    db.mapZone
+      .findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, kind: true, infraStatus: true, sourceUrl: true, visible: true, status: true, category: true, summary: true, color: true, opacity: true, verifiedOn: true, rings: true } })
+      .then(rows),
   ]);
   return (
     <>
       <PageHeader
         title="Routes & zones"
-        description="Highway routes, industrial, port, wind-energy and agricultural zones. Existing infrastructure renders solid; planned or under-construction layers render dashed and require an official source."
-        back={{ href: "/admin/map", label: "Map & Locations" }}
+        description="Highways, motorway, railway and CPEC routes; industrial, port, energy, wind and agricultural zones. Draw on the map, drag/insert/remove vertices, or import GeoJSON. Existing infrastructure renders solid; planned, proposed or under-construction layers render dashed and need an official source. Never draw a route that has not been officially published."
+        back={{ href: "/admin/map", label: "Regional Connectivity" }}
       />
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title="Routes">

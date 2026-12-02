@@ -9,11 +9,13 @@ export interface Keyframe {
   route: number;
   labels: string[];
   zones: string[];
+  /** route ids emphasised in this chapter (empty = all routes at normal weight) */
+  routes: string[];
   focus: string;
 }
 
 /** Wide regional opening shot before Chapter 01. */
-export const INTRO_KEY: Keyframe = { target: [67.5, 24.62], dist: 128, polar: 20, azimuth: 0, route: 0, labels: ["gharo", "karachi", "thatta"], zones: [], focus: "" };
+export const INTRO_KEY: Keyframe = { target: [67.5, 24.62], dist: 128, polar: 20, azimuth: 0, route: 0, labels: ["gharo", "karachi", "thatta"], zones: [], routes: [], focus: "" };
 
 export function chapterKeyframes(chapters: Chapter[], mobile: boolean): Keyframe[] {
   return [
@@ -26,6 +28,7 @@ export function chapterKeyframes(chapters: Chapter[], mobile: boolean): Keyframe
       route: c.route,
       labels: c.labels,
       zones: c.zones,
+      routes: c.routes ?? [],
       focus: c.focusLocationId,
     })),
   ];

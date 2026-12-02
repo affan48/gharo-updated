@@ -28,7 +28,7 @@ const LAYER_LABEL: Record<LayerKey, string> = {
   properties: "Available properties",
 };
 
-const CATS: PropertyCategory[] = ["industrial", "commercial", "agricultural", "investment"];
+const CATS: PropertyCategory[] = ["industrial", "commercial", "residential", "agricultural", "investment"];
 
 export default function InteractiveMap({ properties }: { properties: Property[] }) {
   const { locations } = useSiteData();

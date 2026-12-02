@@ -4,12 +4,14 @@ import { rows } from "@/lib/rows";
 import { Badge, Card, LinkButton, PageHeader, Table } from "@/components/admin/ui";
 import { statusTone } from "@/components/admin/tone";
 import { PrimaryPicker } from "@/components/admin/MapEditors";
+import { RegionalMapSettingsForm } from "@/components/admin/MapSystemEditors";
+import { parseSettings } from "@/lib/content/schema";
 
-export const metadata = { title: "Map & Locations" };
+export const metadata = { title: "Regional Connectivity" };
 
 export default async function MapAdmin() {
   const { db } = await requirePage("map");
-  const [locRows, chapters, routes, zones] = await Promise.all([
+  const [locRows, chapters, routes, zones, chapterRows, settingsRow] = await Promise.all([
     db.mapLocation.findMany({
       orderBy: [{ priority: "asc" }, { name: "asc" }],
       select: { id: true, name: true, kind: true, infraStatus: true, precision: true, status: true, visible: true, isPrimary: true, priority: true, verifiedOn: true, areaValue: true },
@@ -17,17 +19,20 @@ export default async function MapAdmin() {
     db.connectivityChapter.count(),
     db.mapRoute.count(),
     db.mapZone.count(),
+    db.connectivityChapter.findMany({ where: { status: "published" }, orderBy: { position: "asc" }, select: { title: true } }),
+    db.siteSetting.findUnique({ where: { id: "global" } }),
   ]);
+  const regionalMap = parseSettings(settingsRow?.value ?? {}).regionalMap;
   const locs = rows(locRows);
   const primary = locs.find((l) => l.is_primary)?.id ?? "gharo";
   return (
     <>
       <PageHeader
-        title="Map & Locations"
-        description="Locations, information panels, layers and the scroll-driven connectivity chapters. Gharo is the default primary focus."
+        title="Regional Connectivity"
+        description="The homepage's cinematic connectivity map: locations, information panels, routes, zones (including verified CPEC layers) and the scroll-driven chapters. Gharo is the default primary focus."
         actions={
           <>
-            <LinkButton href="/admin/map/settings">Map settings</LinkButton>
+            <LinkButton href="/admin/map/settings">General Map Settings</LinkButton>
             <LinkButton href="/admin/map/chapters">Connectivity chapters ({chapters ?? 0})</LinkButton>
             <LinkButton href="/admin/map/layers">Routes ({routes ?? 0}) & zones ({zones ?? 0})</LinkButton>
             <LinkButton href="/admin/map/locations/new" variant="primary">+ New location</LinkButton>
@@ -36,6 +41,12 @@ export default async function MapAdmin() {
       />
       <Card title="Primary map focus" className="mb-6">
         <PrimaryPicker locations={locs.map((l) => ({ id: l.id, name: l.name }))} current={primary} />
+      </Card>
+      <Card title="Regional map display" className="mb-6">
+        <RegionalMapSettingsForm
+          initial={{ regionalMap: { ...regionalMap, defaultChapter: String(regionalMap.defaultChapter) } }}
+          chapters={chapterRows.map((c, i) => ({ value: String(i + 1), label: `${String(i + 1).padStart(2, "0")} — ${c.title}` }))}
+        />
       </Card>
       <Table head={["Location", "Category", "Status", "Precision", "Verified", "Published", ""]}>
         {locs.map((l) => (

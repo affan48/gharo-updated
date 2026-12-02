@@ -3,9 +3,13 @@ import type { Availability, Price, PropertyCategory, RentalCategory } from "@/da
 export const categoryLabel: Record<PropertyCategory, string> = {
   industrial: "Industrial Land",
   commercial: "Commercial Land",
+  residential: "Residential Land",
   agricultural: "Agricultural Land",
   investment: "Investment Land",
 };
+
+/** All property (land) categories, in display order. */
+export const PROPERTY_CATEGORIES: PropertyCategory[] = ["industrial", "commercial", "residential", "agricultural", "investment"];
 
 export const rentalCategoryLabel: Record<RentalCategory, string> = {
   industrial: "Industrial Land",

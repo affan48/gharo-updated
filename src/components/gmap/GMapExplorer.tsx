@@ -16,7 +16,7 @@ import { brandPin, LocationActions, markerEl, ModeToolbar, ToolButton, useGoogle
 type Layer = "locations" | "properties" | "roads" | "zones";
 type Sel = { t: "loc"; l: GeoLocation } | { t: "prop"; p: Property } | { t: "place"; p: PlacePick } | null;
 const ZONE_COLORS: Record<string, string> = { industrial: "#A9B6C6", port: "#EAE8E1", energy: "#A9B6C6", wind: "#B9A17C", heritage: "#C9B48F", agricultural: "#8FA67F" };
-const CATS: PropertyCategory[] = ["industrial", "commercial", "agricultural", "investment"];
+const CATS: PropertyCategory[] = ["industrial", "commercial", "residential", "agricultural", "investment"];
 /** Removes an Advanced Marker from the map (imperative Google object, not React state). */
 const detach = (m: google.maps.marker.AdvancedMarkerElement) => {
   m.map = null;

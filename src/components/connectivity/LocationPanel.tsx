@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { haversineKm, formatCoord } from "@/lib/geo";
 import { kindLabel } from "@/data/locations";
 import type { GeoLocation } from "@/data/types";
+import { LAYER_CATEGORY_LABEL } from "@/lib/geo-layers";
 
 const statusLabel = { existing: "Existing", "under-construction": "Under development", planned: "Planned / proposed" };
 const unitLabel = { acres: "acres", hectares: "hectares", sq_km: "km²" };
@@ -34,6 +35,7 @@ export default function LocationPanel({ location: l, primary, onClose }: { locat
               </p>
               <h3 className="mt-2 font-display text-2xl font-light tracking-[-0.02em] md:text-3xl">{l.name}</h3>
               {l.id === primary.id && <p className="text-sm text-bone/75">At the Centre of Connectivity.</p>}
+              {l.heading && l.id !== primary.id && <p className="mt-1 text-sm text-bone/75">{l.heading}</p>}
             </div>
             <button onClick={onClose} className="t-label grid h-9 w-9 shrink-0 place-items-center text-mist hover:text-bone" aria-label="Close location details">
               ✕
@@ -42,6 +44,18 @@ export default function LocationPanel({ location: l, primary, onClose }: { locat
           {l.imageUrl && <img src={l.imageUrl} alt="" className="mt-4 aspect-[16/9] w-full object-cover" />}
           <p className="t-coord mt-3 text-mist">{formatCoord(l.lng, l.lat)}</p>
           <p className="mt-3 text-sm leading-relaxed text-bone/85">{l.summary}</p>
+          {l.significance && (
+            <div className="mt-4">
+              <p className="t-label !text-[9px] text-mist">Significance</p>
+              <p className="mt-1 text-[13px] leading-relaxed text-bone/85">{l.significance}</p>
+            </div>
+          )}
+          {l.relation && l.id !== primary.id && (
+            <div className="mt-3">
+              <p className="t-label !text-[9px] text-mist">Relation to {primary.name}</p>
+              <p className="mt-1 text-[13px] leading-relaxed text-bone/85">{l.relation}</p>
+            </div>
+          )}
           {l.facts.length > 0 && (
             <ul className="mt-4 space-y-1.5 text-[13px] text-mist">
               {l.facts.slice(0, 4).map((f) => (
@@ -57,6 +71,12 @@ export default function LocationPanel({ location: l, primary, onClose }: { locat
               <dt className="t-label !text-[9px] text-mist">Status</dt>
               <dd className="mt-1">{statusLabel[l.status]}</dd>
             </div>
+            {l.category && l.category !== "existing" && (
+              <div className="col-span-2">
+                <dt className="t-label !text-[9px] text-mist">Category</dt>
+                <dd className="mt-1">{LAYER_CATEGORY_LABEL[l.category]}</dd>
+              </div>
+            )}
             <div>
               <dt className="t-label !text-[9px] text-mist">Position</dt>
               <dd className="mt-1">{l.precision === "exact" ? "Mapped feature" : "Approximate (locality)"}</dd>

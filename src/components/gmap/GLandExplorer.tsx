@@ -356,14 +356,15 @@ export default function GLandExplorer({
     <div ref={wrap} className="relative overflow-hidden border hairline bg-ink" style={{ height }} data-land-explorer data-provider="google">
       <div ref={ref3d} className={`absolute inset-0 ${mode === "3d" ? "" : "invisible"}`} role="region" aria-label={`Google 3D land explorer — ${project.name}`} />
       <div ref={ref2d} className={`absolute inset-0 ${mode !== "3d" && mode !== "architectural" ? "" : "invisible"}`} role="region" aria-label={`Google map land explorer — ${project.name}`} />
-      {mode === "architectural" && (
+      {(mode === "architectural" || (failed2d && mode !== "3d")) && (
         <div className="absolute inset-0 z-10">
           <MapLibreExplorer
+            key={mode === "architectural" ? "arch" : "sat"}
             project={project}
             propertyTitle={propertyTitle}
             height="100%"
             autoPlay
-            initialBase="architectural"
+            initialBase={mode === "architectural" ? "architectural" : "satellite"}
             extraControls={
               <button type="button" className="t-label px-2.5 py-2 !text-[9px] text-gold hover:text-bone" onClick={() => choose("3d")}>
                 ← Google map
@@ -373,7 +374,7 @@ export default function GLandExplorer({
         </div>
       )}
 
-      {mode !== "architectural" && (
+      {mode !== "architectural" && !(failed2d && mode !== "3d") && (
         <>
           <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex flex-wrap items-start justify-between gap-2 p-2 pr-14 md:p-4 md:pr-20">
             <span

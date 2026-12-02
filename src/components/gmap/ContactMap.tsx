@@ -4,6 +4,7 @@ import MountWhenNear from "@/components/ui/MountWhenNear";
 import { useSiteData } from "@/components/layout/SiteData";
 import { embedUrl } from "@/lib/google/maps";
 import { useMapSurface } from "@/lib/google/useGoogle";
+import { canUse, countLoad } from "@/lib/maps/health";
 import { LocationActions } from "./shared";
 
 /**
@@ -21,7 +22,9 @@ export default function ContactMap() {
   const cls = "h-[45svh] min-h-[320px] md:h-[55svh] md:min-h-[380px]";
   const style = plan.height ? { height: plan.height } : undefined;
   if (plan.off) return null;
-  const useEmbed = plan.google && !!src && settings.maps.provider !== "maplibre";
+  // Embed is its own API: independent of the Maps JavaScript API health (a 2D quota problem does not affect it).
+  // A cross-origin iframe exposes no error signal, so only loads are counted (local counter, not official metrics).
+  const useEmbed = plan.wanted && !!src && canUse("embed");
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-3">
@@ -39,6 +42,7 @@ export default function ContactMap() {
             className={`w-full border hairline bg-ink-2 ${cls}`}
             style={style}
             loading="lazy"
+            onLoad={() => countLoad("embed")}
             referrerPolicy="strict-origin-when-cross-origin"
             allowFullScreen
           />

@@ -33,7 +33,7 @@ export function PropertyForm({ id, initial, locations }: { id: string | null; in
     { name: "title", label: "Property title", type: "text" },
     { name: "slug", label: "URL slug", type: "text", hint: "Changing it creates a redirect from the old URL." },
     { name: "property_code", label: "Property ID", type: "text", hint: "Internal reference, e.g. GP-0012" },
-    { name: "category", label: "Category", type: "select", options: opt(["industrial", "commercial", "agricultural", "investment"]) },
+    { name: "category", label: "Category", type: "select", options: opt(["industrial", "commercial", "residential", "agricultural", "investment"]) },
     { name: "status", label: "Publish status", type: "select", options: STATUS },
     { name: "availability", label: "Availability", type: "select", options: opt(["available", "under-offer", "sold"]) },
     { name: "featured", label: "Featured on the homepage", type: "toggle" },
@@ -43,9 +43,11 @@ export function PropertyForm({ id, initial, locations }: { id: string | null; in
     { name: "area_unit", label: "Area unit", type: "select", options: AREA_UNITS.map((u) => ({ value: u, label: AREA_UNIT_LABEL[u] })) },
     { name: "price_type", label: "Pricing", type: "select", options: [{ value: "asking", label: "Asking price" }, { value: "on-request", label: "Price on request" }] },
     { name: "price_pkr", label: "Asking price (PKR)", type: "number", min: 0, step: 1000 },
-    { name: "h3", label: "Location", type: "heading" },
+    { name: "h3", label: "Map & Location", type: "heading", hint: "This record is the single source of truth for the homepage Interactive Land Explorer, the listings map and this property's page." },
     { name: "location_id", label: "Nearest mapped location", type: "select", options: locOpts },
     { name: "locality", label: "Location name", type: "text", hint: "e.g. Gharo, District Thatta" },
+    { name: "deh", label: "Deh (revenue estate)", type: "text", hint: "Only if known from documents" },
+    { name: "district", label: "District", type: "text" },
     { name: "address", label: "Full address (optional)", type: "text", hint: "Street / plot / deh address shown on the property page." },
     { name: "lat", label: "Latitude", type: "number", step: 0.000001 },
     { name: "lng", label: "Longitude", type: "number", step: 0.000001 },
@@ -54,6 +56,19 @@ export function PropertyForm({ id, initial, locations }: { id: string | null; in
     { name: "nearby_location_ids", label: "Nearby locations (ids)", type: "stringList", hint: "e.g. gharo, dhabeji" },
     { name: "boundary", label: "Land boundary", type: "geo", hint: "Draw, import GeoJSON/KML or enter coordinates. Never mark a boundary as surveyed unless it comes from a survey." },
     { name: "boundary_provenance", label: "Boundary provenance", type: "select", options: PROVENANCE },
+    { name: "hmap", label: "Map visibility & display", type: "heading", hint: "A property without a boundary shows as a marker only. Boundaries are never generated automatically." },
+    { name: "show_on_explorer", label: "Show on the homepage Interactive Land Explorer", type: "toggle" },
+    { name: "show_on_listings", label: "Show on the Properties page", type: "toggle" },
+    { name: "show_on_location_map", label: "Show on the Location Intelligence map (/map)", type: "toggle" },
+    { name: "explorer_featured", label: "Featured in the explorer (listed first)", type: "toggle" },
+    { name: "explorer_order", label: "Explorer display order (0 = first)", type: "number", min: 0, max: 9999, step: 1 },
+    { name: "show_marker", label: "Show marker", type: "toggle" },
+    { name: "show_boundary", label: "Show boundary", type: "toggle" },
+    { name: "show_label", label: "Show label", type: "toggle" },
+    { name: "enable_subdivision", label: "Enable subdivision (show the linked Land Cutting plots inside this property)", type: "toggle", hint: "Off by default. Plots come only from Listings → Land Cutting Manager; conceptual layouts are labelled as such." },
+    { name: "map_camera.range", label: "Explorer camera range (m, blank = automatic)", type: "number", min: 80, max: 200000, step: 10 },
+    { name: "map_camera.tilt", label: "Camera tilt (0–80°, blank = automatic)", type: "number", min: 0, max: 80, step: 1 },
+    { name: "map_camera.heading", label: "Camera heading (°, blank = north)", type: "number", min: -360, max: 360, step: 1 },
     { name: "h4", label: "Description & media", type: "heading" },
     { name: "summary", label: "Summary", type: "textarea", rows: 2 },
     { name: "description", label: "Full description", type: "textarea", rows: 6 },
@@ -75,7 +90,11 @@ export function PropertyForm({ id, initial, locations }: { id: string | null; in
     <AutoForm
       initial={initial}
       specs={specs}
-      save={(v) => saveProperty(id, v)}
+      save={(v) => {
+        const cam = (v.map_camera ?? {}) as Record<string, unknown>;
+        const clean = Object.fromEntries(Object.entries(cam).filter(([, x]) => x !== null && x !== "" && x !== undefined && Number.isFinite(Number(x))).map(([k, x]) => [k, Number(x)]));
+        return saveProperty(id, { ...v, map_camera: Object.keys(clean).length ? clean : null });
+      }}
       afterSave={(r) => {
         if (!id && r.ok && r.data) router.replace(`/admin/properties/${(r.data as { id: string }).id}`);
       }}

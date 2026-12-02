@@ -365,6 +365,22 @@ model Property {
   boundary            Json?
   boundaryProvenance  String             @default("illustrative") @map("boundary_provenance") @db.VarChar(32)
   nearbyLocationIds   Json               @map("nearby_location_ids")
+  /// revenue estate (deh) and district, shown in the land explorer panel
+  deh                 String             @default("") @db.VarChar(120)
+  district            String             @default("") @db.VarChar(120)
+  /// map visibility: homepage Interactive Land Explorer / Properties page / Location Intelligence map
+  showOnExplorer      Boolean            @default(true) @map("show_on_explorer")
+  showOnListings      Boolean            @default(true) @map("show_on_listings")
+  showOnLocationMap   Boolean            @default(true) @map("show_on_location_map")
+  explorerFeatured    Boolean            @default(false) @map("explorer_featured")
+  explorerOrder       Int                @default(0) @map("explorer_order")
+  showMarker          Boolean            @default(true) @map("show_marker")
+  showBoundary        Boolean            @default(true) @map("show_boundary")
+  showLabel           Boolean            @default(true) @map("show_label")
+  /// optional subdivision (a linked land project's plots) — OFF by default, never automatic
+  enableSubdivision   Boolean            @default(false) @map("enable_subdivision")
+  /// optional per-property camera { range, tilt, heading, zoom }
+  mapCamera           Json?              @map("map_camera")
   featured            Boolean            @default(false)
   isDemo              Boolean            @default(false) @map("is_demo")
   status              PublishStatus      @default(draft)
@@ -379,6 +395,7 @@ model Property {
   landProjects        LandProject[]
 
   @@index([status, featured])
+  @@index([status, showOnExplorer, explorerOrder])
   @@index([categoryId])
   @@index([locationId])
   @@map("properties")
@@ -476,6 +493,11 @@ model MapLocation {
   facts            Json
   infrastructure   Json
   infraStatus      String        @default("existing") @map("infra_status") @db.VarChar(24)
+  /// cpec (official CPEC project) | existing | supporting | proposed
+  category         String        @default("existing") @db.VarChar(24)
+  heading          String        @default("") @db.VarChar(160)
+  significance     String        @default("") @db.VarChar(800)
+  relation         String        @default("") @db.VarChar(800)
   precision        String        @default("exact") @db.VarChar(16)
   areaValue        Decimal?      @map("area_value") @db.Decimal(14, 4)
   areaUnit         String?       @map("area_unit") @db.VarChar(16)
@@ -511,6 +533,16 @@ model MapRoute {
   ref         String        @default("") @db.VarChar(20)
   name        String        @db.VarChar(160)
   infraStatus String        @default("existing") @map("infra_status") @db.VarChar(24)
+  /// cpec | existing | supporting | proposed
+  category    String        @default("existing") @db.VarChar(24)
+  /// road | motorway | rail
+  mode        String        @default("road") @db.VarChar(12)
+  summary     String        @default("") @db.VarChar(800)
+  color       String        @default("") @db.VarChar(16)
+  width       Float         @default(1)
+  dashed      Boolean       @default(false)
+  animated    Boolean       @default(false)
+  animMs      Int           @default(2500) @map("anim_ms")
   sourceUrl   String        @default("") @map("source_url") @db.VarChar(500)
   verifiedOn  DateTime?     @map("verified_on") @db.Date
   lines       Json
@@ -527,6 +559,11 @@ model MapZone {
   name        String        @db.VarChar(160)
   kind        String        @db.VarChar(20)
   infraStatus String        @default("existing") @map("infra_status") @db.VarChar(24)
+  category    String        @default("existing") @db.VarChar(24)
+  summary     String        @default("") @db.VarChar(800)
+  color       String        @default("") @db.VarChar(16)
+  opacity     Float         @default(0.12)
+  verifiedOn  DateTime?     @map("verified_on") @db.Date
   sourceUrl   String        @default("") @map("source_url") @db.VarChar(500)
   rings       Json
   centroid    Json?
@@ -542,6 +579,7 @@ model ConnectivityChapter {
   id              String        @id @default(uuid()) @db.Char(36)
   n               String        @default("01") @db.VarChar(4)
   title           String        @db.VarChar(120)
+  subtitle        String        @default("") @db.VarChar(160)
   text            String        @default("") @db.VarChar(600)
   facts           Json
   targetLng       Decimal       @map("target_lng") @db.Decimal(10, 6)
@@ -553,6 +591,8 @@ model ConnectivityChapter {
   route           Float         @default(0)
   labels          Json
   zones           Json
+  /// route ids emphasised (and animated) in this chapter; null = default behaviour
+  routes          Json?
   focusLocationId String?       @map("focus_location_id") @db.VarChar(80)
   duration        Float         @default(1)
   position        Int           @default(0)
@@ -609,6 +649,20 @@ model LandParcel {
   @@unique([projectId, plotNumber])
   @@index([projectId, position])
   @@map("land_parcels")
+}
+
+/// Map provider health reports from visitors' browsers (counts and failures only — no personal data).
+model MapHealthEvent {
+  id        BigInt   @id @default(autoincrement())
+  provider  String   @db.VarChar(16)
+  kind      String   @db.VarChar(16)
+  reason    String   @default("") @db.VarChar(200)
+  count     Int      @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  @@index([provider, createdAt])
+  @@index([createdAt])
+  @@map("map_health_events")
 }
 
 /**

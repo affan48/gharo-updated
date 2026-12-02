@@ -156,15 +156,25 @@ const lx = await p.evaluate(() => {
 });
 await p.evaluate((y) => window.scrollTo(0, y), lx);
 await p.waitForTimeout(9000);
-check("land explorer toolbar present", await p.isVisible('[aria-label="Land explorer controls"]'));
-check("illustrative provenance badge shown", await p.isVisible("text=Illustrative layout — not available land"));
-await p.click('button:has-text("Fly to the land")').catch(() => {});
-await p.waitForTimeout(16000);
-await p.screenshot({ path: `${OUT}/land-explorer.png`, timeout: 90000 }).catch(() => {});
-check("land cutting reveal completes (plot filters live)", await p.isVisible('button:has-text("Available ·")'));
-await p.click('button:has-text("Sold ·")');
+// Interactive Land Explorer (section 06): database-driven — markers, filters with counts, dropdown, info panel
+await p.locator("[data-land-explorer]").first().scrollIntoViewIfNeeded().catch(() => {});
+await p.waitForTimeout(9000);
+check("land explorer section label", await p.isVisible("text=/Interactive Land Explorer/i"));
+check("land explorer map controls present", await p.isVisible('[aria-label="Map controls"]'));
+const items = Number(await p.getAttribute("[data-land-explorer]", "data-items"));
+check("explorer driven by database properties", items > 0, `items=${items}`);
+check("no hard-coded demo grid on the homepage", !(await p.isVisible('button:has-text("Fly to the land")')));
+check("property markers rendered", (await p.locator(".lx-mk, .lx-cluster").count()) > 0);
+const sold = p.locator('[aria-label="Filter properties"] button', { hasText: "Sold" }).first();
+await sold.click();
 await p.waitForTimeout(800);
-check("plot status filter toggles", (await p.getAttribute('button:has-text("Sold ·")', "aria-pressed")) === "false");
+check("availability filter toggles", (await sold.getAttribute("aria-pressed")) === "false");
+await sold.click();
+await p.locator('select[aria-label="Select a property"]').selectOption({ index: 1 });
+await p.waitForTimeout(4000);
+check("selecting a property opens its panel", await p.isVisible("[data-explorer-panel]"));
+check("panel shows the non-cadastral disclaimer", await p.isVisible("text=/not cadastral records/i"));
+await p.screenshot({ path: `${OUT}/land-explorer.png`, timeout: 90000 }).catch(() => {});
 
 console.log(results.join("\n"));
 console.log("\nERRORS:", errors.filter((e) => !e.includes("GL Driver") && !e.includes("503")).length ? errors : "none");

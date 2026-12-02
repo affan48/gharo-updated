@@ -62,7 +62,7 @@ export function sectionFields(type: SectionType): FieldSpec[] {
     case "intro":
       return [...headline, area("subheadline", "Supporting text", 3), media("image", "Primary image"), text("imageAlt", "Primary image alt"), media("image2", "Secondary image"), text("image2Alt", "Secondary image alt"), { name: "showCounters", label: "Show measured distance counters", type: "toggle" }, ...presentation];
     case "connectivity":
-      return [...headline, ...cta(true), { name: "heading-ch", label: "Chapters", type: "heading", hint: "Chapter titles, facts and cameras are edited in Map & Locations → Connectivity chapters." }];
+      return [...headline, ...cta(true), { name: "heading-ch", label: "Chapters", type: "heading", hint: "Chapter titles, facts and cameras are edited in Maps → Regional Connectivity → Connectivity chapters." }];
     case "why":
       return [text("eyebrow", "Eyebrow text"), items(true), ...presentation];
     case "featured":

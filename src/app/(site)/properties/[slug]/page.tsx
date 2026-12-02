@@ -65,8 +65,9 @@ export default async function PropertyPage({ params }: { params: Promise<Params>
   const [all, locations, project, settings] = await Promise.all([getProperties(), getLocations(), getLandProjectForProperty(p.slug), getSettings()]);
   const primary = locations.find((l) => l.id === settings.map.primaryLocationId) ?? locations.find((l) => l.isBrand) ?? locations[0];
   const loc = locations.find((l) => l.id === p.locationId);
-  // land cutting explorer only when the property has a real land project with plots — never fabricated
-  const land = project && project.parcels.length > 0 ? project : null;
+  // land cutting (subdivision) explorer only when the admin enabled subdivision for THIS property and it has a
+  // real land project with plots — independent properties are never subdivided automatically, nothing is fabricated
+  const land = p.map?.subdivision && project && project.parcels.length > 0 ? project : null;
   const located = hasCoords(p.lat, p.lng);
   const toCorridor = located ? distanceToCorridorKm(p.lng, p.lat) : null;
   const nearby = locations
@@ -248,7 +249,7 @@ export default async function PropertyPage({ params }: { params: Promise<Params>
               Explore the Property Location
             </h2>
             {located ? (
-              <PropertyLocation lat={p.lat} lng={p.lng} label={p.title} polygon={p.parcel?.polygon} surveyed={p.parcel?.surveyed} showActions={false} className="h-[60svh] min-h-[380px] md:h-[72svh] md:min-h-[480px]" />
+              <PropertyLocation lat={p.lat} lng={p.lng} label={p.title} polygon={p.map?.boundary === false ? undefined : p.parcel?.polygon} surveyed={p.parcel?.surveyed} showActions={false} className="h-[60svh] min-h-[380px] md:h-[72svh] md:min-h-[480px]" />
             ) : (
               <div role="status" className="grid min-h-[220px] place-items-center border hairline bg-ink-2 p-8 text-center">
                 <div>

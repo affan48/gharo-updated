@@ -3,7 +3,7 @@ import { Card, PageHeader } from "@/components/admin/ui";
 import { GoogleStatusPanel, MapSettingsForm } from "@/components/admin/MapSettingsEditors";
 import { parseSettings } from "@/lib/content/schema";
 
-export const metadata = { title: "Map settings" };
+export const metadata = { title: "General Map Settings" };
 
 export default async function MapSettingsAdmin() {
   const { db } = await requirePage("map");
@@ -17,7 +17,7 @@ export default async function MapSettingsAdmin() {
   };
   return (
     <>
-      <PageHeader title="Map settings" description="Map provider, default camera and per-page map behaviour. Saved changes apply to the live site immediately." back={{ href: "/admin/map", label: "Map & Locations" }} />
+      <PageHeader title="General Map Settings" description="Map provider, default camera and per-page map behaviour. Saved changes apply to the live site immediately." back={{ href: "/admin/map", label: "Regional Connectivity" }} />
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
         <Card>
           <MapSettingsForm initial={{ maps: s.maps }} />

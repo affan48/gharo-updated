@@ -157,6 +157,13 @@ try {
     await page.click("button:has-text('Save changes')");
     await page.waitForSelector(`[role=status]:has-text("Saved")`, { timeout: 20000 });
   };
+  const uiSubdivision = async (id, on) => {
+    await page.goto(`${BASE}/admin/properties/${id}`, { waitUntil: "load" });
+    const sw = page.locator("#f-enable_subdivision");
+    if ((await sw.getAttribute("aria-checked")) !== String(on)) await sw.click();
+    await page.click("button:has-text('Save changes')");
+    await page.waitForSelector(`[role=status]:has-text("Saved")`, { timeout: 20000 });
+  };
   const uiPlot = async (project, plotNumber, availability) => {
     await page.goto(`${BASE}/admin/land/${project}`, { waitUntil: "load" });
     await page.locator("tr", { has: page.locator(`td:text-is("${plotNumber}")`) }).locator("select").first().selectOption(availability);
@@ -211,11 +218,17 @@ try {
   /* ============ 5. plot marked sold → land explorer ============ */
   {
     const plot = await one(
-      "SELECT lp.id AS parcel, lp.plot_number, lp.availability, pr.id AS project, p.slug FROM land_parcels lp JOIN land_projects pr ON pr.id = lp.project_id JOIN properties p ON p.id = pr.property_id WHERE pr.status = 'published' AND p.status = 'published' AND lp.availability = 'available' ORDER BY lp.plot_number LIMIT 1"
+      "SELECT lp.id AS parcel, lp.plot_number, lp.availability, pr.id AS project, p.slug, p.id AS property, p.enable_subdivision FROM land_parcels lp JOIN land_projects pr ON pr.id = lp.project_id JOIN properties p ON p.id = pr.property_id WHERE pr.status = 'published' AND p.status = 'published' AND lp.availability = 'available' ORDER BY lp.plot_number LIMIT 1"
     );
     if (!plot) check("plot sold → explorer (needs a published land project with an available plot)", false, "no suitable plot in DB");
     else {
       cleanup.push(async () => uiPlot(plot.project, plot.plot_number, plot.availability));
+      // plots are shown inside a property only when the admin enabled subdivision for it (never automatic)
+      cleanup.push(async () => uiSubdivision(plot.property, !!plot.enable_subdivision));
+      await uiSubdivision(plot.property, false);
+      const off = await html(`/properties/${plot.slug}`);
+      check("subdivision off: property page shows no plots", !off.includes(plot.parcel) && !off.includes("Land cutting explorer"));
+      await uiSubdivision(plot.property, true);
       const countSold = (h) => {
         // the explorer's parcel list is serialised into the RSC payload: inspect this parcel's own object
         let n = 0;

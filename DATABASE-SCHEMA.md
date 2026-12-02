@@ -84,6 +84,19 @@ MySQL 8.0+ / MariaDB 10.6+, **InnoDB**, **utf8mb4 / utf8mb4_unicode_ci**. Define
 
 A legal page is a `pages` row with `kind = 'policy'` and one `page_sections` row of type `policy` whose `content` JSON holds `title`, `subheadline`, `effectiveDate`, `lastUpdated`, `draftNotice` and `body` (allow-listed HTML, sanitised on save and on render). Drafts, publishing and revisions use the standard section columns; SEO uses `seo_metadata` (`entity_type = 'page'`). Added by migration `20261130191132_policy_pages` (columns only — non-destructive).
 
+## Map system (migration `20261202185337_map_system` — additive only)
+
+| Table | Added | Purpose |
+| --- | --- | --- |
+| `map_locations` | `category`, `heading`, `significance`, `relation` | Info-panel text and layer category (existing / supporting / cpec / proposed / under-construction) |
+| `map_routes` | `category`, `mode`, `summary`, `color`, `width`, `dashed`, `animated`, `anim_ms` | Route styling and scroll animation |
+| `map_zones` | `category`, `summary`, `color`, `opacity`, `verified_on` | Zone styling and verification |
+| `connectivity_chapters` | `subtitle`, `routes` JSON | Chapter subtitle and emphasised routes (`n` is renumbered from the order on save) |
+| `properties` | `deh`, `district`, `show_on_explorer`, `show_on_listings`, `show_on_location_map`, `explorer_featured`, `explorer_order`, `show_marker`, `show_boundary`, `show_label`, `enable_subdivision` (default **off**), `map_camera` JSON | Map & Location fields; index on (`status`, `show_on_explorer`, `explorer_order`) |
+| `map_health_events` (new) | `provider`, `kind`, `reason` (sanitised, ≤ 200 chars), `count`, `created_at` | Browser-reported provider state changes and local initialisation counts for Admin → Maps → API Health & Usage. Not official Google metrics. Rows older than 90 days are pruned automatically |
+
+Explorer, regional-map and recovery settings live in `site_settings` (`global` JSON: `landExplorer`, `regionalMap`, `maps.recoveryEpoch`), with defaults applied on read. The migration only adds columns with defaults, one table and one `INSERT IGNORE` category row — no existing data is changed or removed. Back up first anyway (cPanel → phpMyAdmin → Export, or `mysqldump --single-transaction <db> > backup.sql`), then apply `database/upgrades/20261202185337_map_system.sql` or run `npm run db:deploy`.
+
 ## Draft / publish model
 
 Public pages read **only** the published columns (`content`, `visible`, `position`, and `published_at IS NOT NULL`) through cached loaders tagged by content type. Editors write the `draft_*` columns. Publishing copies draft → published and writes a `section_revisions` row in one transaction, then invalidates the cache tags so the change appears immediately. Draft preview is available only when Next.js Draft Mode is on **and** a valid staff session is present.

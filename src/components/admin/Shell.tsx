@@ -10,7 +10,10 @@ export default function Shell({ role, email, name, permissions, children }: { ro
   const [open, setOpen] = useState(false);
   const items = NAV.filter((n) => can(permissions, n.perm));
   const groups = Array.from(new Set(items.map((i) => i.group)));
-  const active = (href: string) => (href === "/admin" ? path === "/admin" : path.startsWith(href));
+  // the most specific matching entry is active (e.g. /admin/map/settings vs /admin/map)
+  const matches = (href: string) => (href === "/admin" ? path === "/admin" : path === href || path.startsWith(href + "/"));
+  const best = items.filter((i) => matches(i.href)).sort((a, b) => b.href.length - a.href.length)[0]?.href;
+  const active = (href: string) => href === best;
   const nav = (
     <nav className="flex h-full flex-col" aria-label="Admin">
       <div className="flex h-14 items-center gap-2 border-b border-slate-200 px-5">

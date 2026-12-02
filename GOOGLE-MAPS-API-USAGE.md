@@ -29,7 +29,8 @@ Sources: [core services pricing list](https://developers.google.com/maps/billing
 | Each map created once | Map instances live for the component lifetime; filters, selection and mode switches update overlays only (verified: filter changes create no new map) |
 | 2D created only when shown | The land explorer starts in 3D; its 2D map is created only if a 2D mode is chosen |
 | On-demand maps | Properties map only in Map view; Rentals map only after "Show on map"; Places only when typing |
-| No retries after failure | A failed load is recorded and the MapLibre fallback is used for the rest of the page view |
+| No retries after failure | Per-provider circuit breaker persisted in the browser: a failed provider is not requested again until its cooldown ends (quota 1 h → up to 12 h), then exactly one re-check. No polling. Verified by `scripts/map-health-test.mjs` (Google requests intercepted; quota simulated) |
+| Local usage counters | Browsers report map initialisations in batches (at most every 10 min, on page hide) to `/api/map-health` for Admin → Maps → API Health & Usage. These beacons go to this website only, not to Google, and are not official usage figures |
 | Places | 250 ms debounce, 2-character minimum, one session token per search, in-flight requests aborted, repeated queries cached, details only on selection with Essentials fields |
 | Contact | Embed (free) instead of a JavaScript map |
 

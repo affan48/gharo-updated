@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import SectionRenderer from "@/components/sections/SectionRenderer";
 import { ChapterIndicator } from "@/components/home/HomeSections";
-import { getLandProjects, getPageSections, getProperties, getServices, getSeo, getSettings } from "@/lib/content";
+import { getExplorerItems, getPageSections, getProperties, getServices, getSeo, getSettings } from "@/lib/content";
 import { pageMetadata } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -13,12 +13,10 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function HomePage() {
-  const [sections, properties, services, land] = await Promise.all([getPageSections(""), getProperties(), getServices(), getLandProjects()]);
-  const featuredSlugs = new Set(properties.filter((p) => p.featured).map((p) => p.slug));
-  const landProject = land.find((l) => l.propertySlug && featuredSlugs.has(l.propertySlug)) ?? land[0] ?? null;
+  const [sections, properties, services, explorerItems] = await Promise.all([getPageSections(""), getProperties(), getServices(), getExplorerItems()]);
   return (
     <>
-      <SectionRenderer sections={sections ?? []} data={{ properties, services, landProject, isHome: true }} />
+      <SectionRenderer sections={sections ?? []} data={{ properties, services, explorerItems, isHome: true }} />
       <ChapterIndicator />
     </>
   );

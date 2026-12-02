@@ -17,6 +17,8 @@ export default async function EditProperty({ params }: { params: Promise<{ id: s
     address: "", lat: 24.7409, lng: 67.581, road_access: "", nearby_location_ids: [], boundary: null, boundary_provenance: "illustrative",
     summary: "", description: "", highlights: [], amenities: [], featured_image: "", gallery: [], video_url: "",
     documentation_status: "not-provided", documentation_note: "", seo: { title: "", description: "", ogImage: "", noindex: false },
+    deh: "", district: "Thatta", show_on_explorer: true, show_on_listings: true, show_on_location_map: true, explorer_featured: false, explorer_order: 0,
+    show_marker: true, show_boundary: true, show_label: true, enable_subdivision: false, map_camera: { range: null, tilt: null, heading: null },
   };
   if (id !== "new") {
     const found = await db.property.findFirst({ where: { id, deletedAt: null }, include: { images: { orderBy: { position: "asc" } } } });
@@ -34,6 +36,7 @@ export default async function EditProperty({ params }: { params: Promise<{ id: s
       category: category_id,
       boundary: rest.boundary ?? null,
       address: rest.address ?? "",
+      map_camera: { range: null, tilt: null, heading: null, ...((rest.map_camera as object | null) ?? {}) },
       gallery: (property_images as { url: string; alt: string }[]).map((i) => ({ url: i.url, alt: i.alt ?? "" })),
       seo: { title: seo?.title ?? "", description: seo?.description ?? "", ogImage: seo?.ogImage ?? "", noindex: !!seo?.noindex },
     };

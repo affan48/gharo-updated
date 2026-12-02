@@ -1,5 +1,6 @@
 "use client";
-import { createContext, useContext } from "react";
+import { createContext, useContext, useEffect } from "react";
+import { syncRecoveryEpoch } from "@/lib/maps/health";
 import type { Chapter, NavItem, SiteSettings } from "@/lib/content/schema";
 import type { GeoLocation } from "@/data/types";
 
@@ -13,6 +14,9 @@ export interface SiteData {
 const Ctx = createContext<SiteData | null>(null);
 
 export function SiteDataProvider({ value, children }: { value: SiteData; children: React.ReactNode }) {
+  const epoch = value.settings.maps.recoveryEpoch;
+  // Admin "Retry Google now" → a new epoch clears this browser's map breakers once
+  useEffect(() => syncRecoveryEpoch(epoch), [epoch]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

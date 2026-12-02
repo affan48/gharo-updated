@@ -1,5 +1,6 @@
 "use client";
 import * as maplibregl from "maplibre-gl";
+import { fail as healthFail, ok as healthOk } from "@/lib/maps/health";
 
 let configured = false;
 /** Points MapLibre at the worker copied to /public (bundlers cannot resolve its import.meta.url worker). */
@@ -37,6 +38,7 @@ export function withTileFallback(map: MLMap, threshold = 8) {
     degraded.add(src);
     try {
       const source = map.getSource(src) as { type?: string } | undefined;
+      if (source?.type === "raster-dem" || source?.type === "raster") healthFail(source.type === "raster-dem" ? "mlTerrain" : "mlSat", "temporary", `MapLibre source "${src}" failed ${n}×: ${msg.slice(0, 80)}`);
       if (source?.type === "raster-dem") {
         if (map.getTerrain()?.source === src) map.setTerrain(null);
       }
@@ -45,6 +47,16 @@ export function withTileFallback(map: MLMap, threshold = 8) {
     } catch (err) {
       console.warn("[map] could not degrade failing source", err);
     }
+  });
+  // first successful tiles of the open-data providers (local health; no extra requests)
+  const seen = new Set<string>();
+  map.on("sourcedata", (ev) => {
+    const e = ev as unknown as { sourceId?: string; isSourceLoaded?: boolean; tile?: unknown };
+    if (!e.sourceId || !e.tile || seen.has(e.sourceId) || degraded.has(e.sourceId)) return;
+    seen.add(e.sourceId);
+    const type = (map.getSource(e.sourceId) as { type?: string } | undefined)?.type;
+    if (type === "raster-dem") healthOk("mlTerrain");
+    else if (type === "raster") healthOk("mlSat");
   });
   return map;
 }

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useId, useRef, useState } from "react";
 import { PLACES_KEY } from "@/lib/google/maps";
+import { begin, canUse, fail as healthFail, ok as healthOk } from "@/lib/maps/health";
 
 export interface PlacePick {
   placeId: string;
@@ -51,6 +52,7 @@ export default function PlacesSearch({
   useEffect(() => {
     const term = q.trim();
     if (!PLACES_KEY || term.length < 2) return; // short input shows no suggestions (derived below)
+    if (!canUse("places")) return; // breaker open (quota/config) — do not send requests; manual coordinates still work
     const hit = cache.current.get(term.toLowerCase());
     if (hit) {
       setItems(hit);
@@ -61,6 +63,7 @@ export default function PlacesSearch({
       const ac = new AbortController();
       abort.current = ac;
       setBusy(true);
+      begin("places");
       try {
         const res = await fetch(`${ENDPOINT}/places:autocomplete`, {
           method: "POST",
@@ -69,7 +72,13 @@ export default function PlacesSearch({
           body: JSON.stringify({ input: term, sessionToken: token.current, regionCode: "pk", languageCode: "en", locationBias: { circle: { center: { latitude: bias.lat, longitude: bias.lng }, radius: Math.min(50000, Math.max(1, bias.radius)) } } /* API maximum: 50 km */ }),
         });
         const j = await res.json();
-        if (!res.ok) throw new Error(j?.error?.status === "PERMISSION_DENIED" ? "Places search is not authorised for this site (check the Places API key restrictions)." : "Places search is unavailable right now.");
+        if (!res.ok) {
+          // A Places failure only affects Places — maps keep working.
+          const st = j?.error?.status as string | undefined;
+          healthFail("places", st === "RESOURCE_EXHAUSTED" || res.status === 429 ? "quota" : st === "PERMISSION_DENIED" || res.status === 403 ? "config" : "temporary", `Places ${res.status} ${st ?? ""}`.trim());
+          throw new Error(st === "PERMISSION_DENIED" ? "Places search is not authorised for this site (check the Places API key restrictions)." : st === "RESOURCE_EXHAUSTED" ? "Places search quota reached — enter coordinates or paste a Google Maps link instead." : "Places search is unavailable right now.");
+        }
+        healthOk("places");
         const list: Suggestion[] = (j.suggestions ?? [])
           .map((s: { placePrediction?: { placeId: string; structuredFormat?: { mainText?: { text: string }; secondaryText?: { text: string } } } }) => s.placePrediction)
           .filter(Boolean)

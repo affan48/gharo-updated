@@ -14,6 +14,8 @@ const CPEC: SourceRef = { name: "CPEC Secretariat — Dhabeji SEZ", url: "https:
 const SEZMC: SourceRef = { name: "Sindh Economic Zones Management Co. — Dhabeji SEZ", url: "https://sezmc.gos.pk/projects/dhabeji-sez/" };
 const V = "2026-11-26";
 const V2 = "2026-11-28";
+const V3 = "2026-12-02";
+const SINDH_CM: SourceRef = { name: "Chief Minister Sindh — Dhabeji SEZ progress", url: "https://cm.sindh.gov.pk/news/cm-directs-investment-dept-to-expedite-dhabeji-special-economic-zone-uplift" };
 
 /** Road distance along the mapped N-5 (OSM relation 3329631) from Gharo to a corridor stop. */
 function n5FromGharo(stop: string) {
@@ -96,9 +98,13 @@ export const locations: GeoLocation[] = [
     status: "under-construction",
     precision: "approximate",
     source: SEZMC,
-    sources: [SEZMC, CPEC],
-    verifiedOn: V2,
+    sources: [SEZMC, CPEC, SINDH_CM],
+    verifiedOn: V3,
     priority: 2,
+    category: "cpec",
+    heading: "CPEC priority Special Economic Zone",
+    significance: "One of the priority Special Economic Zones under the China-Pakistan Economic Corridor; Sindh signed a CPEC Phase II development MoU in January 2025.",
+    relation: "Located at Dhabeji on the N-5, west of Gharo along the same corridor and ML-1 railway.",
   },
   {
     id: "port-qasim",
@@ -380,6 +386,55 @@ export const locations: GeoLocation[] = [
     source: osm("relation/15747053"),
     verifiedOn: V,
     priority: 6,
+  },
+  {
+    id: "steel-town",
+    name: "Steel Town",
+    short: "Steel Town",
+    kind: "town",
+    lng: 67.33812,
+    lat: 24.8692,
+    summary: "Residential township built for Pakistan Steel Mills, north of the steel complex at Bin Qasim.",
+    facts: ["Place mapped in OSM (node 5339148390)"],
+    status: "existing",
+    precision: "exact",
+    source: osm("node/5339148390"),
+    verifiedOn: V3,
+    priority: 7,
+    category: "supporting",
+  },
+  {
+    id: "banbhore",
+    name: "Banbhore",
+    short: "Banbhore",
+    kind: "heritage",
+    lng: 67.52173,
+    lat: 24.75217,
+    summary: "Archaeological site of the ancient port city of Banbhore on Gharo Creek, with remains of one of the earliest mosques in South Asia.",
+    facts: ["Fort and early mosque site mapped in OSM (node 8376424890)"],
+    status: "existing",
+    precision: "exact",
+    source: osm("node/8376424890"),
+    verifiedOn: V3,
+    priority: 6,
+    category: "supporting",
+  },
+  {
+    id: "gharo-station",
+    name: "Gharo Railway Station",
+    short: "Gharo Stn",
+    kind: "railway",
+    lng: 67.55538,
+    lat: 24.7909,
+    summary: "Railway station on the existing ML-1 main line (Karachi–Kotri section) serving Gharo.",
+    facts: ["Railway station mapped in OSM (node 13368860471)"],
+    status: "existing",
+    precision: "exact",
+    source: osm("node/13368860471"),
+    verifiedOn: V3,
+    priority: 6,
+    category: "existing",
+    relation: "Gharo's own station on the ML-1 main line.",
   },
 ];
 

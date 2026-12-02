@@ -9,10 +9,12 @@ import { properties as demoProperties } from "@/data/properties";
 import { rentals as demoRentals } from "@/data/rentals";
 import { services as defaultServices } from "@/data/services";
 import { locations as defaultLocations } from "@/data/locations";
-import roadsJson from "@/data/geo/roads.json";
-import zonesJson from "@/data/geo/zones.json";
+import { layersFromRows, staticLayers, type GeoLayers } from "@/lib/geo-layers";
 import type { GeoLocation, LandProject, Property, Rental, Service } from "@/data/types";
-import { mapLandProject, mapLocation, mapProperty, mapRental, mapService } from "./mappers";
+import { mapLandProject, mapLocation, mapProperty, mapRental, mapService, type PropertyFull } from "./mappers";
+import { plotsFromParcels, validLL, type ExplorerItem, type LngLat } from "@/lib/explorer";
+import { categoryLabel, formatAcres, rentalCategoryLabel } from "@/lib/format";
+import { formatArea } from "@/lib/units";
 
 /**
  * Content loaders. Each returns published MySQL content (cached, tag-invalidated the moment an editor
@@ -75,7 +77,8 @@ const loadSettings = cached(
   },
   () => defaultSettings
 );
-export const getSettings = (): Promise<SiteSettings> => loadSettings();
+// re-parsed on read (cheap, idempotent) so a cache entry written before a schema addition still gets the new defaults
+export const getSettings = async (): Promise<SiteSettings> => parseSettings(await loadSettings());
 
 export const getNavigation = cached(
   "navigation",
@@ -233,7 +236,7 @@ export const getChapters = cached(
     if (!data.length) return defaultChapters;
     return data.map((r) =>
       chapterSchema.parse({
-        id: r.id, n: r.n, title: r.title, text: r.text, facts: r.facts, targetLng: r.target_lng, targetLat: r.target_lat, distance: r.distance,
+        id: r.id, n: r.n, title: r.title, subtitle: r.subtitle ?? "", text: r.text, facts: r.facts, routes: r.routes ?? [], targetLng: r.target_lng, targetLat: r.target_lat, distance: r.distance,
         polar: r.polar, azimuth: r.azimuth, mobileDistance: r.mobile_distance, route: r.route, labels: r.labels, zones: r.zones,
         focusLocationId: r.focus_location_id ?? "", duration: r.duration, position: r.position,
       })
@@ -242,14 +245,7 @@ export const getChapters = cached(
   () => defaultChapters
 );
 
-export interface GeoLayers {
-  routes: { id: string; ref: string; name: string; status: "existing" | "under-construction" | "planned"; source: string; lines: [number, number][][] }[];
-  zones: { id: string; name: string; kind: "industrial" | "port" | "energy" | "wind" | "heritage" | "agricultural"; status: string; osm: string; centroid: [number, number]; rings: [number, number][][] }[];
-}
-const staticLayers = (): GeoLayers => ({
-  routes: roadsJson.roads.map((r) => ({ ...r, status: "existing" as const, lines: r.lines as [number, number][][] })),
-  zones: zonesJson.zones.map((z) => ({ ...z, status: "existing", kind: z.kind as GeoLayers["zones"][number]["kind"], centroid: z.centroid as [number, number], rings: z.rings as [number, number][][] })),
-});
+export type { GeoLayers } from "@/lib/geo-layers";
 
 export const getGeoLayers = cached(
   "geo-layers",
@@ -260,10 +256,7 @@ export const getGeoLayers = cached(
       db().mapZone.findMany({ where: { status: "published", visible: true } }),
     ]);
     if (!r.length && !z.length) return staticLayers();
-    return {
-      routes: r.map((x) => ({ id: x.id, ref: x.ref, name: x.name, status: x.infraStatus as GeoLayers["routes"][number]["status"], source: x.sourceUrl, lines: x.lines as [number, number][][] })),
-      zones: z.map((x) => ({ id: x.id, name: x.name, kind: x.kind as GeoLayers["zones"][number]["kind"], status: x.infraStatus, osm: x.sourceUrl, centroid: (x.centroid as [number, number] | null) ?? [0, 0], rings: x.rings as [number, number][][] })),
-    };
+    return layersFromRows(r, z);
   },
   staticLayers
 );
@@ -282,4 +275,106 @@ export const getLandProjects = cached(
 
 export async function getLandProjectForProperty(slug: string) {
   return (await getLandProjects()).find((l) => l.propertySlug === slug) ?? null;
+}
+
+/* ------------------------------ interactive land explorer ------------------------------ */
+
+/**
+ * Published properties shown on the homepage Interactive Land Explorer (Admin → Maps → Land Explorer), plus
+ * published rentals that have coordinates. Built from the property records (single source of truth) and the
+ * shared caches, so it updates with the same tag revalidation as the listings — no redeploy.
+ * Properties without valid coordinates are omitted (never placed at a default location).
+ */
+export async function getExplorerItems(): Promise<ExplorerItem[]> {
+  const [props, rentals, locations, land] = await Promise.all([getProperties(), getRentals(), getLocations(), getLandProjects()]);
+  const locName = new Map(locations.map((l) => [l.id, l.name]));
+  const out: ExplorerItem[] = [];
+  for (const p of props as PropertyFull[]) {
+    const m = p.map;
+    if (m && !m.explorer) continue;
+    if (!validLL(p.lat, p.lng)) continue;
+    const ring = p.parcel?.polygon && p.parcel.polygon.length > 3 ? (p.parcel.polygon as LngLat[]) : null;
+    const prov = p.boundaryProvenance ?? "illustrative";
+    const project = m?.subdivision ? land.find((l) => l.propertySlug === p.slug) : undefined;
+    out.push({
+      id: p.id ?? p.slug,
+      slug: p.slug,
+      kind: "sale",
+      ref: p.propertyCode || p.slug.toUpperCase(),
+      name: p.title,
+      lat: p.lat,
+      lng: p.lng,
+      locality: p.locality,
+      location: locName.get(p.locationId) ?? p.locality,
+      locationId: p.locationId || p.locality,
+      deh: p.deh ?? "",
+      district: p.district ?? "",
+      category: p.category,
+      categoryLabel: categoryLabel[p.category] ?? p.category,
+      areaLabel: p.areaValue && p.areaUnit ? formatArea(p.areaValue, p.areaUnit) : formatAcres(p.areaAcres),
+      areaAcres: p.areaAcres,
+      price: p.price,
+      availability: p.availability,
+      image: p.images[0] ?? "",
+      imageAlt: p.imageAlts?.[0] || p.title,
+      summary: p.summary,
+      roadAccess: p.roadAccess ?? "",
+      documentation: p.documentation.status,
+      boundary: ring,
+      provenance: prov,
+      verified: prov === "survey-provided" || prov === "independently-verified",
+      href: `/properties/${p.slug}`,
+      featured: !!m?.featured,
+      order: m?.order ?? 0,
+      showMarker: m?.marker ?? true,
+      showBoundary: m?.boundary ?? true,
+      showLabel: m?.label ?? true,
+      camera: m?.camera ?? null,
+      isDemo: p.isDemo,
+      plots: project ? plotsFromParcels(project.parcels) : null,
+      plotsConceptual: project ? project.provenance === "illustrative" : false,
+    });
+  }
+  for (const r of rentals as (Rental & { lat?: number; lng?: number; description?: string })[]) {
+    if (r.lat == null || r.lng == null || !validLL(r.lat, r.lng)) continue;
+    out.push({
+      id: `rent-${r.slug}`,
+      slug: r.slug,
+      kind: "rent",
+      ref: r.slug.toUpperCase(),
+      name: r.title,
+      lat: r.lat,
+      lng: r.lng,
+      locality: r.locality,
+      location: locName.get(r.locationId) ?? r.locality,
+      locationId: r.locationId || r.locality,
+      deh: "",
+      district: "",
+      category: r.category,
+      categoryLabel: rentalCategoryLabel[r.category] ?? r.category,
+      areaLabel: r.areaLabel,
+      areaAcres: r.areaSqft / 43_560,
+      price: { type: "on-request" },
+      availability: "available",
+      image: r.image,
+      imageAlt: r.title,
+      summary: r.description ?? "",
+      roadAccess: "",
+      documentation: "not-provided",
+      boundary: null,
+      provenance: "illustrative",
+      verified: false,
+      href: `/rent#${r.slug}`,
+      featured: false,
+      order: 10_000,
+      showMarker: true,
+      showBoundary: false,
+      showLabel: true,
+      camera: null,
+      isDemo: r.isDemo,
+      plots: null,
+      plotsConceptual: false,
+    });
+  }
+  return out.sort((a, b) => Number(b.featured) - Number(a.featured) || a.order - b.order || a.name.localeCompare(b.name));
 }

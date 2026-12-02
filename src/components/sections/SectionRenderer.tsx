@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { Section, SectionType } from "@/lib/content/schema";
 import type { LandProject, Property, Service } from "@/data/types";
+import type { ExplorerItem } from "@/lib/explorer";
 import HeroSection from "@/components/home/HeroSection";
 import ConnectivitySection from "@/components/connectivity/ConnectivitySection";
 import { FeaturedSection, FinalCTASection, LandExplorerSection, PerspectiveSection, PhilosophySection, ServicesSection, WhyGharoSection } from "@/components/home/HomeSections";
@@ -12,6 +13,8 @@ export interface RenderData {
   properties?: Property[];
   services?: Service[];
   landProject?: LandProject | null;
+  /** homepage Interactive Land Explorer (published properties with map visibility ON) */
+  explorerItems?: ExplorerItem[];
   pageNumber?: string;
   /** page-specific dynamic modules (listing grids, map, form, service chapters) */
   slots?: Partial<Record<SectionType, ReactNode>>;
@@ -38,10 +41,8 @@ export default function SectionRenderer({ sections, data }: { sections: Section[
             return <WhyGharoSection key={s.id} content={c} />;
           case "featured":
             return <FeaturedSection key={s.id} content={c} properties={data.properties ?? []} />;
-          case "landExplorer": {
-            const title = data.properties?.find((p) => p.slug === data.landProject?.propertySlug)?.title;
-            return <LandExplorerSection key={s.id} content={c} project={data.landProject ?? null} propertyTitle={title} />;
-          }
+          case "landExplorer":
+            return data.explorerItems ? <LandExplorerSection key={s.id} content={c} items={data.explorerItems} /> : null;
           case "services":
             return <ServicesSection key={s.id} content={c} services={data.services ?? []} />;
           case "philosophy":

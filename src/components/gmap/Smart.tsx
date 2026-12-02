@@ -3,7 +3,6 @@ import dynamic from "next/dynamic";
 import { useState, type ReactNode } from "react";
 import { useSiteData } from "@/components/layout/SiteData";
 import { useGoogleStatus, useMapSurface } from "@/lib/google/useGoogle";
-import { googleConfigured } from "@/lib/google/maps";
 import type { MapSurfaceKey } from "@/lib/content/schema";
 import { FallbackNote } from "./shared";
 
@@ -25,7 +24,7 @@ export function SmartMap({ surface, google, fallback }: { surface: MapSurfaceKey
   const status = useGoogleStatus();
   if (plan.off) return null;
   // Google was wanted (configured + enabled) but failed at runtime → say so on the fallback
-  const runtimeFailure = failed || (status === "failed" && googleConfigured() && plan.cfg.provider !== "maplibre");
+  const runtimeFailure = failed || (plan.wanted && (status === "failed" || !plan.google));
   if (!plan.google || failed)
     return (
       <>

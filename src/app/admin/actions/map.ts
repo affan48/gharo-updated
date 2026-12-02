@@ -46,9 +46,14 @@ const locationSchema = z
     priority: z.coerce.number().int().min(0).max(10),
     featured: z.boolean().default(false),
     status: z.enum(["draft", "published", "archived"]),
+    category: z.enum(["cpec", "existing", "supporting", "proposed"]).default("existing"),
+    heading: z.string().max(160).default(""),
+    significance: z.string().max(800).default(""),
+    relation: z.string().max(800).default(""),
   })
   .refine((v) => v.area_value == null || (v.area_unit && v.area_scope && v.area_source_url), { path: ["area_source_url"], message: "An area figure needs a unit, a scope (town vs project) and a source URL." })
-  .refine((v) => v.infra_status === "existing" || !!v.source_url, { path: ["source_url"], message: "Planned / under-construction items need an official source URL." });
+  .refine((v) => v.infra_status === "existing" || !!v.source_url, { path: ["source_url"], message: "Planned / under-construction items need an official source URL." })
+  .refine((v) => (v.category !== "cpec" && v.category !== "proposed") || (!!v.source_url && !!v.verified_on), { path: ["source_url"], message: "CPEC and proposed items need an official source URL and a verification date." });
 
 export async function saveLocation(isNew: boolean, input: unknown): Promise<ActionResult<{ id: string }>> {
   return run(async () => {
@@ -65,6 +70,7 @@ export async function saveLocation(isNew: boolean, input: unknown): Promise<Acti
       roadDistanceKm: v.road_distance_km ?? null, roadDistanceNote: v.road_distance_note, sourceName: v.source_name, sourceUrl: v.source_url, sources: v.sources,
       verifiedOn: day(v.verified_on), imageUrl: v.image_url, boundary: v.boundary?.length ? json(v.boundary) : Prisma.DbNull, markerColor: v.marker_color,
       markerSize: v.marker_size, visible: v.visible, priority: v.priority, featured: v.featured, status: v.status,
+      category: v.category, heading: v.heading, significance: v.significance, relation: v.relation,
     };
     if (isNew) await db.mapLocation.create({ data: { id: v.id, ...fields } });
     else await db.mapLocation.update({ where: { id: v.id }, data: fields });
@@ -114,16 +120,37 @@ const layerBase = {
   source_url: url.default(""),
   visible: z.boolean().default(true),
   status: z.enum(["draft", "published", "archived"]),
+  category: z.enum(["cpec", "existing", "supporting", "proposed"]).default("existing"),
+  summary: z.string().max(600).default(""),
+  color: z.string().regex(/^(#[0-9a-fA-F]{6})?$/, "Use a #RRGGBB colour or leave blank").default(""),
 };
+/** Safe geometry: finite in-range coordinates, bounded size (request limits). */
+const lngLat = z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]);
+const MAX_POINTS = 20_000;
 
 export async function saveRoute(input: unknown): Promise<ActionResult> {
   return run(async () => {
     const { staff, db } = await requireAction("map");
     const v = z
-      .object({ id, ref: z.string().max(20).default(""), ...layerBase, lines: z.array(z.array(z.tuple([z.number(), z.number()])).min(2)).min(1).optional() })
+      .object({
+        id,
+        ref: z.string().max(20).default(""),
+        ...layerBase,
+        mode: z.enum(["road", "motorway", "rail"]).default("road"),
+        width: z.coerce.number().min(0.3).max(6).default(1),
+        dashed: z.boolean().default(false),
+        animated: z.boolean().default(false),
+        anim_ms: z.coerce.number().int().min(300).max(15_000).default(2500),
+        lines: z.array(z.array(lngLat).min(2, "A line needs at least 2 points")).min(1).max(200).optional(),
+      })
       .refine((x) => x.infra_status === "existing" || !!x.source_url, { path: ["source_url"], message: "Proposed or under-construction routes need an official source URL." })
+      .refine((x) => (x.category !== "cpec" && x.category !== "proposed") || !!x.source_url, { path: ["source_url"], message: "CPEC and proposed routes need an official source URL." })
+      .refine((x) => !x.lines || x.lines.reduce((n, l) => n + l.length, 0) <= MAX_POINTS, { path: ["lines"], message: `Too many points (max ${MAX_POINTS}). Simplify the line first.` })
       .parse(input);
-    const fields = { ref: v.ref, name: v.name, infraStatus: v.infra_status, sourceUrl: v.source_url, visible: v.visible, status: v.status };
+    const fields = {
+      ref: v.ref, name: v.name, infraStatus: v.infra_status, sourceUrl: v.source_url, visible: v.visible, status: v.status,
+      category: v.category, mode: v.mode, summary: v.summary, color: v.color, width: v.width, dashed: v.dashed, animated: v.animated, animMs: v.anim_ms,
+    };
     const exists = await db.mapRoute.findUnique({ where: { id: v.id }, select: { id: true } });
     if (exists) await db.mapRoute.update({ where: { id: v.id }, data: { ...fields, ...(v.lines ? { lines: json(v.lines) } : {}) } });
     else {
@@ -140,11 +167,27 @@ export async function saveZone(input: unknown): Promise<ActionResult> {
   return run(async () => {
     const { staff, db } = await requireAction("map");
     const v = z
-      .object({ id, kind: z.enum(["industrial", "port", "energy", "wind", "heritage", "agricultural"]), ...layerBase, rings: z.array(z.array(z.tuple([z.number(), z.number()])).min(4)).optional() })
+      .object({
+        id,
+        kind: z.enum(["industrial", "port", "energy", "wind", "heritage", "agricultural"]),
+        ...layerBase,
+        opacity: z.coerce.number().min(0).max(0.8).default(0.12),
+        verified_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).or(z.literal("")).optional(),
+        rings: z.array(z.array(lngLat).min(4)).max(50).optional(),
+      })
       .refine((x) => x.infra_status === "existing" || !!x.source_url, { path: ["source_url"], message: "Planned zones need an official source URL." })
+      .refine((x) => (x.category !== "cpec" && x.category !== "proposed") || !!x.source_url, { path: ["source_url"], message: "CPEC and proposed zones need an official source URL." })
+      .refine((x) => !x.rings || x.rings.reduce((n, r) => n + r.length, 0) <= MAX_POINTS, { path: ["rings"], message: `Too many points (max ${MAX_POINTS}).` })
       .parse(input);
-    if (v.rings) for (const r of v.rings) if (!validateRing(r).ok) throw new Error("One of the zone polygons is invalid.");
-    const fields = { name: v.name, kind: v.kind, infraStatus: v.infra_status, sourceUrl: v.source_url, visible: v.visible, status: v.status };
+    if (v.rings)
+      for (const r of v.rings) {
+        const c = validateRing(r);
+        if (!c.ok) throw new Error(`Zone polygon invalid: ${c.errors.join(" ")}`);
+      }
+    const fields = {
+      name: v.name, kind: v.kind, infraStatus: v.infra_status, sourceUrl: v.source_url, visible: v.visible, status: v.status,
+      category: v.category, summary: v.summary, color: v.color, opacity: v.opacity, verifiedOn: day(v.verified_on),
+    };
     const geo = v.rings ? { rings: json(v.rings), centroid: json(ringCentroid(v.rings[0] as [number, number][])) } : {};
     const exists = await db.mapZone.findUnique({ where: { id: v.id }, select: { id: true } });
     if (exists) await db.mapZone.update({ where: { id: v.id }, data: { ...fields, ...geo } });
@@ -171,8 +214,9 @@ export async function deleteLayer(kind: "route" | "zone", layerId: string): Prom
 
 const chapterSchema = z.object({
   id: z.string().optional(),
-  n: z.string().max(4),
+  n: z.string().max(4).default(""),
   title: z.string().trim().min(2).max(80),
+  subtitle: z.string().max(160).default(""),
   text: z.string().max(400).default(""),
   facts: z.array(z.string().max(160)).max(4).default([]),
   target_lng: z.coerce.number().min(60).max(75),
@@ -183,24 +227,32 @@ const chapterSchema = z.object({
   mobile_distance: z.coerce.number().min(0).max(200).default(0),
   route: z.coerce.number().min(0).max(1),
   labels: z.array(z.string().max(80)).max(30).default([]),
-  zones: z.array(z.enum(["industrial", "port", "energy", "wind", "heritage"])).default([]),
+  /** zone kinds (industrial, port, energy, wind, heritage) or individual zone ids */
+  zones: z.array(z.string().trim().regex(/^[a-z0-9-]+$/).max(80)).max(30).default([]),
+  /** route ids emphasised / animated in this chapter */
+  routes: z.array(z.string().trim().regex(/^[a-z0-9-]+$/).max(80)).max(20).default([]),
   focus_location_id: z.string().max(80).default(""),
   duration: z.coerce.number().min(0.4).max(3).default(1),
   visible: z.boolean().default(true),
 });
 
-/** Replaces the full ordered chapter list (8 recommended). */
+/**
+ * Replaces the full ordered chapter list (1-16; 8-10 recommended for scroll length). Numbering is derived from the
+ * order (01, 02 ...), so adding, removing or reordering renumbers automatically. Hidden chapters are kept as drafts.
+ */
 export async function saveChapters(list: unknown[]): Promise<ActionResult> {
   return run(async () => {
     const { staff, db } = await requireAction("map");
-    const v = z.array(chapterSchema).min(1).max(12).parse(list);
+    const v = z.array(chapterSchema).min(1).max(16).parse(list);
+    if (!v.some((c) => c.visible)) throw new Error("Keep at least one chapter visible.");
+    let shown = 0;
     await db.$transaction([
       db.connectivityChapter.deleteMany({}),
       db.connectivityChapter.createMany({
         data: v.map((c, i) => ({
-          n: c.n, title: c.title, text: c.text, facts: c.facts, targetLng: c.target_lng, targetLat: c.target_lat, distance: c.distance, polar: c.polar,
-          azimuth: c.azimuth, mobileDistance: c.mobile_distance, route: c.route, labels: c.labels, zones: c.zones, focusLocationId: c.focus_location_id || null,
-          duration: c.duration, visible: c.visible, position: i, status: "published" as const,
+          n: c.visible ? String(++shown).padStart(2, "0") : "--", title: c.title, subtitle: c.subtitle, text: c.text, facts: c.facts, targetLng: c.target_lng, targetLat: c.target_lat, distance: c.distance, polar: c.polar,
+          azimuth: c.azimuth, mobileDistance: c.mobile_distance, route: c.route, labels: c.labels, zones: c.zones, routes: c.routes, focusLocationId: c.focus_location_id || null,
+          duration: c.duration, visible: c.visible, position: i, status: c.visible ? ("published" as const) : ("draft" as const),
         })),
       }),
     ]);

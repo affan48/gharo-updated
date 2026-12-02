@@ -4,6 +4,36 @@ import { useEffect, useRef, useState } from "react";
 import { googleConfigured } from "@/lib/google/maps";
 import { markerEl, useGoogleMap2D } from "@/components/gmap/shared";
 import PlacesSearch from "@/components/gmap/PlacesSearch";
+import { parseLocationText } from "@/lib/maps-link";
+import OpenLocationPicker from "./OpenLocationPicker";
+
+/** Paste coordinates (decimal or DMS) or a full Google Maps link → pin. No API call. */
+function PasteLocation({ onPick }: { onPick: (lat: number, lng: number) => void }) {
+  const [text, setText] = useState("");
+  const [msg, setMsg] = useState("");
+  const apply = () => {
+    const r = parseLocationText(text);
+    if ("error" in r) return setMsg(r.error);
+    setMsg(`Pin set to ${r.lat.toFixed(6)}, ${r.lng.toFixed(6)} — confirm it on the map.`);
+    onPick(r.lat, r.lng);
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <input
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), apply())}
+        placeholder="Paste coordinates or a Google Maps link"
+        aria-label="Paste coordinates or a Google Maps link"
+        className="h-9 min-w-0 flex-1 rounded-md border border-slate-300 px-3 text-sm"
+      />
+      <button type="button" onClick={apply} className="h-9 rounded-md border border-slate-300 bg-white px-3 text-xs font-medium hover:bg-slate-50">
+        Use
+      </button>
+      {msg && <p className="w-full text-[11px] text-slate-600">{msg}</p>}
+    </div>
+  );
+}
 
 const ok = (lat: number, lng: number) => Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && !(lat === 0 && lng === 0);
 const round = (n: number) => Math.round(n * 1e6) / 1e6;
@@ -59,11 +89,24 @@ export default function GoogleLocationPicker({ lat, lng, onChange, height = 340 
     map?.setMapTypeId(mode);
   }, [map, mode]);
 
+  const pick = (la: number, ln: number) => {
+    changeRef.current(round(la), round(ln));
+    map?.panTo({ lat: la, lng: ln });
+    if ((map?.getZoom() ?? 0) < 16) map?.setZoom(17);
+  };
+
   if (!googleConfigured() || failed)
-    return <p className="rounded-md border border-dashed border-slate-300 p-3 text-xs text-slate-500">Visual picker unavailable (Google Maps is not configured or could not load). Enter the latitude and longitude above.</p>;
+    return (
+      <div className="space-y-2">
+        <PasteLocation onPick={(la, ln) => changeRef.current(round(la), round(ln))} />
+        <OpenLocationPicker lat={lat} lng={lng} valid={valid} onChange={(la, ln) => changeRef.current(la, ln)} height={height} />
+        <p className="text-[11px] text-slate-500">Open-data satellite picker (Google Maps not configured or unavailable). Click to drop the pin, drag to fine-tune, or type exact values above.</p>
+      </div>
+    );
 
   return (
     <div className="space-y-2">
+      <PasteLocation onPick={pick} />
       <PlacesSearch theme="light" label="Search for a place to position the pin" placeholder="Search a place or address…" onPick={(p) => {
         changeRef.current(round(p.lat), round(p.lng));
         map?.panTo({ lat: p.lat, lng: p.lng });

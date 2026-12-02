@@ -42,9 +42,14 @@ export interface GeoLocation {
   featured?: boolean;
   /** additional sources, e.g. official project pages */
   sources?: SourceRef[];
+  /** cpec = official CPEC project · existing = operational infrastructure · supporting = regional context · proposed = planned / developing */
+  category?: "cpec" | "existing" | "supporting" | "proposed";
+  heading?: string;
+  significance?: string;
+  relation?: string;
 }
 
-export type PropertyCategory = "industrial" | "commercial" | "agricultural" | "investment";
+export type PropertyCategory = "industrial" | "commercial" | "residential" | "agricultural" | "investment";
 export type Availability = "available" | "under-offer" | "sold";
 
 export type Price = { type: "asking"; amountPKR: number } | { type: "on-request" };

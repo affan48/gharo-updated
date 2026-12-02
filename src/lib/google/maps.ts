@@ -1,6 +1,7 @@
 /// <reference types="google.maps" />
 "use client";
 import { importLibrary, setOptions } from "@googlemaps/js-api-loader";
+import { classifyGoogleError, fail as healthFail, health, type FailureKind, type Provider } from "@/lib/maps/health";
 
 /**
  * Single shared Google Maps JavaScript API loader (official @googlemaps/js-api-loader).
@@ -26,15 +27,34 @@ let failure = "";
 let configured = false;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
-const fail = (reason: string) => {
+/** Key-level failure: the JavaScript API itself is unusable (both 2D and 3D). */
+const fail = (reason: string, kind: FailureKind = "config") => {
+  healthFail("g2d", kind, reason);
+  healthFail("g3d", kind, reason);
   if (status === "failed") return;
   status = "failed";
   failure = reason;
-  console.warn(`[google-maps] unavailable — using the fallback map. Reason: ${reason}`);
   emit();
 };
-/** Runtime failures Google does not report through gm_authFailure (e.g. daily quota exhausted, billing disabled). */
-export const reportGoogleFailure = (reason: string) => fail(reason);
+
+/**
+ * Which Google renderer a page-level error belongs to. Google prints quota errors to the console without saying
+ * which map caused them: attribute to the renderer(s) currently initialising; otherwise to 2D (3D reports its
+ * own errors through `gmp-error`). A working 3D map is therefore never torn down by a 2D quota error.
+ */
+function attribute(): Provider[] {
+  const busy = (["g2d", "g3d"] as Provider[]).filter((p) => ["initialising", "recovering"].includes(health(p).state));
+  return busy.length ? busy : ["g2d"];
+}
+
+/**
+ * Runtime failure for one renderer. `provider` defaults to attribution by initialisation state.
+ * Quota/temporary failures only affect that renderer; key/config failures affect the whole API.
+ */
+export function reportGoogleFailure(reason: string, provider?: Provider, kind: FailureKind = "temporary") {
+  if (kind === "config" || kind === "auth") return fail(reason, kind);
+  for (const p of provider ? [provider] : attribute()) healthFail(p, kind, reason);
+}
 
 export const googleStatus = () => status;
 export const googleFailure = () => failure;
@@ -47,16 +67,18 @@ function configure() {
   if (configured || typeof window === "undefined") return;
   configured = true;
   // Google calls this global on authentication problems (invalid key, referrer not allowed, billing …)
-  (window as unknown as { gm_authFailure?: () => void }).gm_authFailure = () => fail("Google Maps authentication failed (key, referrer restriction, API restriction or billing)");
-  // 3D maps (and quota limits) do not call gm_authFailure; Google reports them only through its documented
-  // console messages ("Google Maps JavaScript API error: RefererNotAllowedMapError" etc.). Watch for those
-  // so every surface falls back. The message is still printed unchanged.
+  (window as unknown as { gm_authFailure?: () => void }).gm_authFailure = () => fail("Google Maps authentication failed (key, referrer restriction, API restriction or billing)", "auth");
+  // 3D maps and quota limits do not call gm_authFailure; Google reports them through its documented console
+  // messages ("Google Maps JavaScript API error: OverQuotaMapError" etc.). Classify them per renderer.
+  // The message is still printed unchanged.
   const original = console.error.bind(console);
   console.error = (...args: unknown[]) => {
     const msg = typeof args[0] === "string" ? args[0] : "";
     const m = msg.match(/Google Maps JavaScript API error: (\w+)/);
-    if (m && m[1] !== "RetiredVersion") fail(`Google Maps error: ${m[1]}`);
-    else if (/Maps Demo Key limit reached|exceeded your (daily )?request quota/i.test(msg)) fail("Google Maps quota reached");
+    if (m && m[1] !== "RetiredVersion") {
+      const kind = classifyGoogleError(m[1]);
+      reportGoogleFailure(`Google Maps error: ${m[1]}`, undefined, kind);
+    } else if (/Maps Demo Key limit reached|exceeded your (daily )?request quota/i.test(msg)) reportGoogleFailure("Google Maps quota reached", undefined, "quota");
     original(...args);
   };
   setOptions({ key: GOOGLE_KEY, v: "weekly", language: "en", region: "PK" });
@@ -79,7 +101,13 @@ export async function loadGoogle<T extends keyof google.maps.ImportLibraryMap>(l
     emit();
     return l;
   } catch (e) {
-    fail(e instanceof Error ? e.message : "The Google Maps JavaScript API could not load");
+    // script/network failure: temporary for both renderers (the breaker backs off), the loader stays failed this page view
+    const reason = e instanceof Error ? e.message : "The Google Maps JavaScript API could not load";
+    healthFail("g2d", "temporary", reason);
+    healthFail("g3d", "temporary", reason);
+    status = "failed";
+    failure = reason;
+    emit();
     return null;
   }
 }

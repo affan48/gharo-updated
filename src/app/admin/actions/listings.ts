@@ -64,6 +64,27 @@ const propertySchema = z
     featured: z.boolean().default(false),
     is_demo: z.boolean().default(false),
     status,
+    // Map & Location tab
+    deh: z.string().trim().max(120).default(""),
+    district: z.string().trim().max(120).default(""),
+    show_on_explorer: z.boolean().default(true),
+    show_on_listings: z.boolean().default(true),
+    show_on_location_map: z.boolean().default(true),
+    explorer_featured: z.boolean().default(false),
+    explorer_order: z.coerce.number().int().min(0).max(9999).default(0),
+    show_marker: z.boolean().default(true),
+    show_boundary: z.boolean().default(true),
+    show_label: z.boolean().default(true),
+    enable_subdivision: z.boolean().default(false),
+    map_camera: z
+      .object({
+        range: z.coerce.number().min(80).max(200_000).optional(),
+        tilt: z.coerce.number().min(0).max(80).optional(),
+        heading: z.coerce.number().min(-360).max(360).optional(),
+        zoom: z.coerce.number().min(3).max(21).optional(),
+      })
+      .nullable()
+      .optional(),
     seo: z.object({ title: z.string().max(120).default(""), description: z.string().max(320).default(""), ogImage: z.string().max(1000).default(""), noindex: z.boolean().default(false) }).default({ title: "", description: "", ogImage: "", noindex: false }),
   })
   .refine((v) => v.price_type === "on-request" || (v.price_pkr ?? 0) > 0, { path: ["price_pkr"], message: "Enter an asking price, or choose ‘price on request’." })
@@ -108,6 +129,18 @@ export async function saveProperty(id: string | null, input: unknown): Promise<A
       featured: v.featured,
       isDemo: v.is_demo,
       status: v.status,
+      deh: v.deh,
+      district: v.district,
+      showOnExplorer: v.show_on_explorer,
+      showOnListings: v.show_on_listings,
+      showOnLocationMap: v.show_on_location_map,
+      explorerFeatured: v.explorer_featured,
+      explorerOrder: v.explorer_order,
+      showMarker: v.show_marker,
+      showBoundary: v.show_boundary,
+      showLabel: v.show_label,
+      enableSubdivision: v.enable_subdivision,
+      mapCamera: jsonOrNull(v.map_camera && Object.values(v.map_camera).some((x) => x != null) ? v.map_camera : null),
     };
     const seo = { title: v.seo.title, description: v.seo.description, ogImage: v.seo.ogImage, noindex: v.seo.noindex };
     const pid = await db.$transaction(async (tx) => {
@@ -144,6 +177,38 @@ export async function setPropertyStatus(id: string, s: "draft" | "published" | "
     await audit(db, staff, `property.${s}`, "property", id);
     invalidate("properties", "land");
     return ok(`Property ${s === "published" ? "published" : s === "archived" ? "archived" : "unpublished"}.`);
+  });
+}
+
+/** Admin -> Maps -> Land Explorer quick actions (map visibility only; the property record stays the source of truth). */
+const mapFlags = z
+  .object({
+    show_on_explorer: z.boolean(),
+    explorer_featured: z.boolean(),
+    explorer_order: z.coerce.number().int().min(0).max(9999),
+    show_marker: z.boolean(),
+    show_boundary: z.boolean(),
+    show_label: z.boolean(),
+  })
+  .partial()
+  .strict();
+export async function setPropertyMapFlags(id: string, input: unknown): Promise<ActionResult> {
+  return run(async () => {
+    const { staff, db } = await requireAction("map");
+    const v = mapFlags.parse(input);
+    const data = {
+      ...(v.show_on_explorer !== undefined ? { showOnExplorer: v.show_on_explorer } : {}),
+      ...(v.explorer_featured !== undefined ? { explorerFeatured: v.explorer_featured } : {}),
+      ...(v.explorer_order !== undefined ? { explorerOrder: v.explorer_order } : {}),
+      ...(v.show_marker !== undefined ? { showMarker: v.show_marker } : {}),
+      ...(v.show_boundary !== undefined ? { showBoundary: v.show_boundary } : {}),
+      ...(v.show_label !== undefined ? { showLabel: v.show_label } : {}),
+    };
+    if (!Object.keys(data).length) throw new Error("Nothing to update.");
+    await db.property.update({ where: { id: z.string().uuid().parse(id) }, data });
+    await audit(db, staff, "property.map", "property", id, v);
+    invalidate("properties", "land", "map");
+    return ok("Land explorer updated — live on the website.");
   });
 }
 
@@ -273,7 +338,7 @@ const parcelSchema = z.object({
   plot_number: z.string().trim().min(1).max(20),
   ring: z.array(z.tuple([z.number(), z.number()])).min(4),
   dimensions: z.string().max(80).default(""),
-  category: z.enum(["industrial", "commercial", "agricultural", "investment"]),
+  category: z.enum(["industrial", "commercial", "residential", "agricultural", "investment"]),
   price_type: z.enum(["asking", "on-request"]),
   price_pkr: money,
   availability: z.enum(["available", "under-offer", "sold"]),

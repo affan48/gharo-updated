@@ -14,7 +14,7 @@ export default async function EditLocation({ params }: { params: Promise<{ id: s
     id: "", name: "", short: "", kind: "town", lat: 24.74, lng: 67.58, precision: "exact", infra_status: "existing", summary: "", facts: [], infrastructure: [],
     image_url: "", area_value: null, area_unit: "", area_scope: "", area_source_name: "", area_source_url: "", road_distance_km: null, road_distance_note: "",
     source_name: "OpenStreetMap", source_url: "", sources: [], verified_on: new Date().toISOString().slice(0, 10), marker_color: "", marker_size: "md", priority: 5,
-    visible: true, featured: false, status: "draft", boundary: null,
+    visible: true, featured: false, status: "draft", boundary: null, category: "existing", heading: "", significance: "", relation: "",
   };
   let isPrimary = false;
   if (id !== "new") {
@@ -38,7 +38,7 @@ export default async function EditLocation({ params }: { params: Promise<{ id: s
   }
   return (
     <>
-      <PageHeader title={id === "new" ? "New location" : String(initial.name)} description={isPrimary ? "This is the primary map focus." : undefined} back={{ href: "/admin/map", label: "Map & Locations" }} />
+      <PageHeader title={id === "new" ? "New location" : String(initial.name)} description={isPrimary ? "This is the primary map focus." : undefined} back={{ href: "/admin/map", label: "Regional Connectivity" }} />
       <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
         <Card>
           <LocationForm isNew={id === "new"} initial={initial} isPrimary={isPrimary} />

@@ -1,3 +1,4 @@
+import { LAND_EXPLORER_DESCRIPTION } from "@/lib/explorer";
 import type { Chapter, NavItem, SectionType, SeoMeta } from "./schema";
 import { DEFAULT_POLICIES, policyContent } from "./policies";
 import { parseSectionContent, parseSettings, chapterSchema, seoSchema } from "./schema";
@@ -119,9 +120,9 @@ const home: Seed[] = [
     key: "land",
     type: "landExplorer",
     content: {
-      eyebrow: "Land Cutting Explorer",
+      eyebrow: "Interactive Land Explorer",
       headline: "See The Land\nDifferently.",
-      description: "Fly in from the regional satellite view, watch the land cutting reveal, then select any plot. Layouts marked illustrative are demonstrations, not available land.",
+      description: LAND_EXPLORER_DESCRIPTION,
     },
   },
   {
@@ -349,6 +350,21 @@ export const defaultChapters: Chapter[] = [
     facts: [],
     targetLng: 67.581, targetLat: 24.7409, distance: 26, polar: 40, azimuth: 12, mobileDistance: 36, route: 1,
     labels: ["gharo", "dhabeji", "gujjo", "gharo-creek"], zones: [], focusLocationId: "gharo",
+  },
+  {
+    n: "09",
+    title: "CPEC & Industrial Connectivity",
+    subtitle: "Connected to a Greater Opportunity.",
+    text: "Explore Gharo's proximity to regional industrial infrastructure and the developing Dhabeji Special Economic Zone, a priority project under the China-Pakistan Economic Corridor.",
+    facts: [
+      "Dhabeji SEZ — CPEC priority zone, under development (SEZMC)",
+      "Port Qasim — deep-water port and CPEC power project",
+      "ML-1 railway via Dhabeji and Gharo — CPEC upgrade proposed",
+      "N-5 National Highway and M-9 motorway links",
+    ],
+    targetLng: 67.46, targetLat: 24.8, distance: 64, polar: 42, azimuth: -8, mobileDistance: 86, route: 1,
+    labels: ["gharo", "dhabeji-sez", "port-qasim", "bin-qasim-industrial", "steel-mills", "dhabeji-station", "gharo-station", "m9"],
+    zones: ["industrial", "port", "port-qasim-coal-power"], routes: ["ml1", "n5", "m9"], focusLocationId: "dhabeji-sez",
   },
 ].map((c, i) => chapterSchema.parse({ ...c, id: `chapter-${c.n}`, position: i }));
 

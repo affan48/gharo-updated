@@ -4,6 +4,7 @@
  * rows or overwrites content edited in the admin. IDs are deterministic (derived from stable keys).
  * Preserves all Phase 2 content; demonstration listings stay flagged is_demo.
  */
+import { LAND_EXPLORER_DESCRIPTION } from "../src/lib/explorer";
 import { createHash } from "node:crypto";
 import { allDefaultSections, defaultChapters, defaultLandProjects, defaultNavigation, defaultSeo, defaultSettings, SYSTEM_PAGES } from "../src/lib/content/defaults";
 import { DEFAULT_POLICIES, policyContent } from "../src/lib/content/policies";
@@ -13,6 +14,7 @@ import { services } from "../src/data/services";
 import { locations } from "../src/data/locations";
 import roadsJson from "../src/data/geo/roads.json";
 import zonesJson from "../src/data/geo/zones.json";
+import railJson from "../src/data/geo/rail.json";
 
 /** Deterministic UUID (v5-style) from a stable name. */
 export function sid(name: string) {
@@ -132,6 +134,7 @@ export function seedStatements(): string[] {
   [
     ["industrial", "Industrial Land"],
     ["commercial", "Commercial Land"],
+    ["residential", "Residential Land"],
     ["agricultural", "Agricultural Land"],
     ["investment", "Investment Land"],
   ].forEach(([id, label], i) => out.push(insert("property_categories", { id, label, position: i })));
@@ -167,6 +170,10 @@ export function seedStatements(): string[] {
         priority: l.priority ?? 5,
         featured: !!l.featured,
         is_primary: !!l.isBrand,
+        category: l.category ?? "existing",
+        heading: l.heading ?? "",
+        significance: l.significance ?? "",
+        relation: l.relation ?? "",
         status: "published",
         created_at: NOW,
         updated_at: NOW,
@@ -248,9 +255,24 @@ export function seedStatements(): string[] {
   }
 
   for (const r of roadsJson.roads)
-    out.push(insert("map_routes", { id: r.id, ref: r.ref, name: r.name, infra_status: "existing", source_url: r.source, verified_on: roadsJson.generated, lines: r.lines, visible: true, status: "published", created_at: NOW, updated_at: NOW }));
+    out.push(
+      insert("map_routes", {
+        id: r.id, ref: r.ref, name: r.name, infra_status: "existing",
+        category: r.id === "m9" ? "supporting" : "existing", mode: r.id === "m9" ? "motorway" : "road",
+        source_url: r.source, verified_on: roadsJson.generated, lines: r.lines, visible: true, status: "published", created_at: NOW, updated_at: NOW,
+      })
+    );
+  // existing ML-1 main line (OSM). Its CPEC upgrade is proposed — the alignment shown is the existing railway.
+  out.push(
+    insert("map_routes", {
+      id: "ml1", ref: "ML-1", name: "ML-1 Main Line (Karachi–Kotri section)", infra_status: "existing", category: "existing", mode: "rail",
+      summary: "Existing Pakistan Railways main line through Bin Qasim, Gharo, Dhabeji and Jhimpir. Its upgrade (ML-1) is a proposed CPEC project; the line shown is the existing alignment.",
+      animated: true, anim_ms: 2600, source_url: "https://www.openstreetmap.org/ (railway=rail, usage=main, operator Pakistan Railways)", verified_on: railJson.fetched,
+      lines: railJson.lines, visible: true, status: "published", created_at: NOW, updated_at: NOW,
+    })
+  );
   for (const z of zonesJson.zones)
-    out.push(insert("map_zones", { id: z.id, name: z.name, kind: z.kind, infra_status: "existing", source_url: z.osm, rings: z.rings, centroid: z.centroid, visible: true, status: "published", created_at: NOW, updated_at: NOW }));
+    out.push(insert("map_zones", { id: z.id, name: z.name, kind: z.kind, infra_status: "existing", category: z.id === "port-qasim-coal-power" ? "cpec" : "existing", source_url: z.osm, rings: z.rings, centroid: z.centroid, visible: true, status: "published", created_at: NOW, updated_at: NOW }));
 
   for (const c of defaultChapters)
     out.push(
@@ -258,8 +280,10 @@ export function seedStatements(): string[] {
         id: sid(`chapter:${c.n}`),
         n: c.n,
         title: c.title,
+        subtitle: c.subtitle,
         text: c.text,
         facts: c.facts,
+        routes: c.routes.length ? c.routes : null,
         target_lng: c.targetLng,
         target_lat: c.targetLat,
         distance: c.distance,
@@ -320,5 +344,19 @@ export function seedStatements(): string[] {
       )
     );
   }
+  // Content upgrades for EXISTING installs: fill the columns added in 20261202_map_system only while they
+  // still hold their defaults, so anything edited in the admin is never overwritten.
+  out.push(
+    `UPDATE \`map_locations\` SET \`category\` = 'cpec', \`heading\` = ${lit("CPEC priority Special Economic Zone")}, \`significance\` = ${lit(
+      "One of the priority Special Economic Zones under the China-Pakistan Economic Corridor; Sindh signed a CPEC Phase II development MoU in January 2025."
+    )}, \`relation\` = ${lit("Located at Dhabeji on the N-5, west of Gharo along the same corridor and ML-1 railway.")} WHERE \`id\` = 'dhabeji-sez' AND \`category\` = 'existing' AND \`heading\` = '';`,
+    `UPDATE \`map_zones\` SET \`category\` = 'cpec', \`summary\` = ${lit("1,320 MW imported-coal power plant; completed under the CPEC Early Harvest energy programme (PPIB).")} WHERE \`id\` = 'port-qasim-coal-power' AND \`category\` = 'existing' AND \`summary\` = '';`,
+    "UPDATE `map_routes` SET `category` = 'supporting', `mode` = 'motorway' WHERE `id` = 'm9' AND `category` = 'existing' AND `mode` = 'road';",
+    // homepage 06: "Land Cutting Explorer" → "Interactive Land Explorer" (only while the old default text is unchanged)
+    ...(["content", "draft_content"] as const).map(
+      (col) =>
+        `UPDATE \`page_sections\` SET \`${col}\` = JSON_SET(\`${col}\`, '$.eyebrow', 'Interactive Land Explorer', '$.description', ${lit(LAND_EXPLORER_DESCRIPTION)}) WHERE \`type\` = 'landExplorer' AND JSON_UNQUOTE(JSON_EXTRACT(\`${col}\`, '$.eyebrow')) = 'Land Cutting Explorer';`
+    )
+  );
   return out;
 }

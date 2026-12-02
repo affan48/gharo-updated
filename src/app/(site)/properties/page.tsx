@@ -1,3 +1,4 @@
+import type { PropertyFull } from "@/lib/content/mappers";
 import type { Metadata } from "next";
 import SectionRenderer from "@/components/sections/SectionRenderer";
 import PropertyBrowser from "@/components/properties/PropertyBrowser";
@@ -11,10 +12,12 @@ export async function generateMetadata(): Promise<Metadata> {
   return pageMetadata({ title: defaultSeo.properties.title, description: defaultSeo.properties.description, path: "/properties", seo, brand: s.brand.name });
 }
 
-const CATS: PropertyCategory[] = ["industrial", "commercial", "agricultural", "investment"];
+const CATS: PropertyCategory[] = ["industrial", "commercial", "residential", "agricultural", "investment"];
 
 export default async function PropertiesPage({ searchParams }: { searchParams: Promise<{ category?: string }> }) {
-  const [{ category }, sections, properties] = await Promise.all([searchParams, getPageSections("properties"), getProperties()]);
+  const [{ category }, sections, all] = await Promise.all([searchParams, getPageSections("properties"), getProperties()]);
+  // Admin → property → Map & Location → "Show on the Properties page"
+  const properties = (all as PropertyFull[]).filter((p) => p.map?.listings !== false);
   const listing = sections?.find((s) => s.type === "listing")?.content;
   const anyDemo = properties.some((p) => p.isDemo);
   return (

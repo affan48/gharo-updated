@@ -8,8 +8,9 @@ import { Counter, Eyebrow, ImageReveal, Reveal, RevealText } from "@/components/
 import MagneticButton from "@/components/ui/MagneticButton";
 import MiniCorridor from "@/components/ui/MiniCorridor";
 import PropertyCard from "@/components/properties/PropertyCard";
-import LandCuttingLazy from "@/components/land/LandCuttingLazy";
-import type { LandProject, Property, Service } from "@/data/types";
+import LandExplorerLazy from "@/components/explorer/LandExplorerLazy";
+import type { ExplorerItem } from "@/lib/explorer";
+import type { Property, Service } from "@/data/types";
 import { headlineLines, type SectionContent } from "@/lib/content/schema";
 import { CORRIDOR_FIGURES } from "@/lib/content/figures";
 
@@ -199,14 +200,13 @@ export function FeaturedSection({ content: c, properties }: { content: SectionCo
 }
 
 /* ---------------------------- 06 Land cutting explorer --------------------------- */
-export function LandExplorerSection({ content: c, project, propertyTitle }: { content: SectionContent; project: LandProject | null; propertyTitle?: string }) {
+export function LandExplorerSection({ content: c, items }: { content: SectionContent; items: ExplorerItem[] }) {
   const lines = useLines(c);
-  if (!project) return null;
   return (
-    <section className="pad-x py-section relative" data-chapter="06" data-chapter-title="Land Explorer" aria-label={c.eyebrow || "Land cutting explorer"}>
+    <section id="land-explorer" className="pad-x py-section relative" data-chapter="06" data-chapter-title="Land Explorer" aria-label={c.eyebrow || "Interactive land explorer"}>
       <div className="mb-10 grid grid-cols-12 gap-6 md:mb-14">
         <div className="col-span-12 md:col-span-7">
-          <Eyebrow n="06">{c.eyebrow}</Eyebrow>
+          <Eyebrow n="06">{c.eyebrow || "Interactive Land Explorer"}</Eyebrow>
           <RevealText as="h2" className="t-section mt-6 md:mt-8" lines={lines} />
         </div>
         {c.description && (
@@ -215,7 +215,7 @@ export function LandExplorerSection({ content: c, project, propertyTitle }: { co
           </Reveal>
         )}
       </div>
-      <LandCuttingLazy project={project} propertyTitle={propertyTitle} />
+      <LandExplorerLazy items={items} />
     </section>
   );
 }

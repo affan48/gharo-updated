@@ -16,6 +16,21 @@ export type PropertyExtra = {
   address?: string;
   /** alt text per entry of `images` (same order) */
   imageAlts?: string[];
+  deh?: string;
+  district?: string;
+  /** map visibility & display (Admin → property → Map & Location) */
+  map?: {
+    explorer: boolean;
+    listings: boolean;
+    locationMap: boolean;
+    featured: boolean;
+    order: number;
+    marker: boolean;
+    boundary: boolean;
+    label: boolean;
+    subdivision: boolean;
+    camera: { range?: number; tilt?: number; heading?: number; zoom?: number } | null;
+  };
 };
 export type PropertyFull = Property & PropertyExtra;
 
@@ -61,6 +76,20 @@ export function mapProperty(r: any): PropertyFull {
     isDemo: !!r.is_demo,
     featured: !!r.featured,
     listedOn: r.listed_on ?? "",
+    deh: r.deh ?? "",
+    district: r.district ?? "",
+    map: {
+      explorer: r.show_on_explorer ?? true,
+      listings: r.show_on_listings ?? true,
+      locationMap: r.show_on_location_map ?? true,
+      featured: !!r.explorer_featured,
+      order: Number(r.explorer_order ?? 0),
+      marker: r.show_marker ?? true,
+      boundary: r.show_boundary ?? true,
+      label: r.show_label ?? true,
+      subdivision: !!r.enable_subdivision,
+      camera: r.map_camera && typeof r.map_camera === "object" ? r.map_camera : null,
+    },
   };
 }
 
@@ -120,6 +149,10 @@ export function mapLocation(r: any): GeoLocation {
     priority: r.priority,
     featured: !!r.featured,
     isBrand: !!r.is_primary,
+    category: r.category || "existing",
+    heading: r.heading || undefined,
+    significance: r.significance || undefined,
+    relation: r.relation || undefined,
   };
 }
 

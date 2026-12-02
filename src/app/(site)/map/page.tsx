@@ -1,3 +1,4 @@
+import type { PropertyFull } from "@/lib/content/mappers";
 import type { Metadata } from "next";
 import SectionRenderer from "@/components/sections/SectionRenderer";
 import MapPageExplorer from "@/components/gmap/MapPageExplorer";
@@ -18,7 +19,9 @@ export async function generateMetadata(): Promise<Metadata> {
 const statusText = { existing: "Existing", "under-construction": "Under development", planned: "Planned" };
 
 export default async function MapPage() {
-  const [sections, properties, locations] = await Promise.all([getPageSections("map"), getProperties(), getLocations()]);
+  const [sections, all, locations] = await Promise.all([getPageSections("map"), getProperties(), getLocations()]);
+  // Admin → property → Map & Location → "Show on the Location Intelligence map"
+  const properties = (all as PropertyFull[]).filter((p) => p.map?.locationMap !== false);
   const slots = {
     mapEmbed: (
       <>
