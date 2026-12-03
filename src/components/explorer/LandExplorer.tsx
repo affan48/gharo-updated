@@ -8,7 +8,7 @@ import { useGeoLayers } from "@/components/map/useGeoLayers";
 import { useIsMobile, useReducedMotion } from "@/lib/hooks";
 import { googleConfigured, supportsWebGL2 } from "@/lib/google/maps";
 import { useGoogleStatus } from "@/lib/google/useGoogle";
-import { canUse, useMapHealth } from "@/lib/maps/health";
+import { useCanUse } from "@/lib/maps/health";
 import { LAYER_COLORS, routeStyle } from "@/lib/geo-layers";
 import { availabilityLabel, formatPrice } from "@/lib/format";
 import { AREA_BANDS, applyFilters, DEFAULT_FILTERS, facetCounts, type CategoryFilter, type ExplorerFilters, type ExplorerItem } from "@/lib/explorer";
@@ -47,7 +47,7 @@ export default function LandExplorer({ items, height = "min(82svh, 820px)" }: { 
   const mobile = useIsMobile();
   const reduced = useReducedMotion();
   const status = useGoogleStatus();
-  useMapHealth();
+  const usable = useCanUse(); // breaker state, hydration-safe
   const geo = useGeoLayers();
 
   const wrap = useRef<HTMLDivElement>(null);
@@ -82,10 +82,10 @@ export default function LandExplorer({ items, height = "min(82svh, 820px)" }: { 
 
   /* ------------------------------ provider choice ------------------------------ */
   const gWanted = googleConfigured() && surface.provider !== "maplibre" && (surface.provider === "google" || settings.maps.provider === "google");
-  const g2dOk = gWanted && status !== "failed" && !failed.g2d && canUse("g2d");
-  const g3dOk = gWanted && status !== "failed" && !failed.g3d && webgl2 && canUse("g3d");
+  const g2dOk = gWanted && status !== "failed" && !failed.g2d && usable("g2d");
+  const g3dOk = gWanted && status !== "failed" && !failed.g3d && webgl2 && usable("g3d");
   const renderer: R = mode === "architectural" ? "ml" : mode === "3d" ? (g3dOk ? "g3d" : "ml") : g2dOk ? "g2d" : "ml";
-  const terrainOk = canUse("mlTerrain");
+  const terrainOk = usable("mlTerrain");
   const note =
     renderer !== "ml" || mode === "architectural" || !gWanted
       ? undefined

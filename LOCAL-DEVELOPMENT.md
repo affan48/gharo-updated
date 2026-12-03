@@ -33,6 +33,7 @@ Set at least `DATABASE_URL`, `AUTH_SECRET` (32+ random chars) and `NEXT_PUBLIC_S
 npm install            # runs `prisma generate` (client is generated into src/generated/prisma, git-ignored)
 npm run db:deploy      # apply migrations
 npm run db:seed        # roles, permissions, all website content (idempotent)
+SEED_LISTINGS=all npm run db:seed   # also the demonstration listings (needed by the integration/flows tests)
 npm run admin:create   # your Super Admin
 npm run dev            # http://localhost:3000, admin at /admin
 ```

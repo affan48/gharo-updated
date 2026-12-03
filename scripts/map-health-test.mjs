@@ -46,8 +46,11 @@ async function session(store) {
   }, store);
   const page = await ctx.newPage();
   const errors = [];
+  const hydration = [];
   page.on("pageerror", (e) => errors.push(e.message.slice(0, 200)));
-  return { ctx, page, google, errors };
+  // React hydration mismatches (#418/#423/#425) are logged as console errors in production builds
+  page.on("console", (m) => m.type() === "error" && /Minified React error #(418|423|425)|Hydration/i.test(m.text()) && hydration.push(`${page.url()} ${m.text().slice(0, 120)}`));
+  return { ctx, page, google, errors, hydration };
 }
 async function openExplorer(page) {
   await page.goto(BASE + "/", { waitUntil: "load", timeout: 120000 });
@@ -86,6 +89,14 @@ const switches = (page) => page.evaluate(() => window.__switches ?? []);
   await s.page.locator("iframe, [data-contact-map], section").last().scrollIntoViewIfNeeded().catch(() => {});
   await s.page.waitForTimeout(6000);
   console.log(`  info: contact page Embed requests while JS-API quota is exhausted: ${s.google.embed} (attempted only when an Embed key is configured)`);
+  // the breaker state lives in localStorage (invisible to the server): pages that render maps immediately must
+  // still hydrate without a server/client mismatch
+  for (const path of ["/map", "/properties", "/"]) {
+    await s.page.goto(BASE + path, { waitUntil: "load", timeout: 120000 });
+    await s.page.waitForTimeout(4000);
+  }
+  check("quota (2D+3D): no React hydration errors on /map, /contact, /properties, /", s.hydration.length === 0, s.hydration[0]);
+  check("quota (2D+3D): still no Google Maps JS request on other pages", s.google.js === 0, `js=${s.google.js}`);
   await s.ctx.close();
 }
 

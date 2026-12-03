@@ -29,6 +29,7 @@ const banner = [
   "-- using phpMyAdmin → select the database → Import. Requires MySQL 8.0+ or MariaDB 10.6+.",
   "-- Contains no CREATE/DROP DATABASE, no USE, no user accounts and no passwords.",
   "-- After importing, create the first administrator with:  npm run admin:create",
+  "-- Listings: genuine records only. Demonstration listings are NOT included (see database/optional/).",
   "-- =====================================================================",
   "",
   "SET NAMES utf8mb4;",
@@ -68,7 +69,8 @@ for (const m of migrations) {
 out.push("");
 
 out.push("-- ---------------------------------------------------------------------", "-- Default roles, permissions and website content", "-- ---------------------------------------------------------------------", "");
-const seed = seedStatements();
+// production install: genuine listings only — demonstration inventory goes to database/optional/demo-listings.sql
+const seed = seedStatements("genuine");
 // FK checks are disabled only for the data load (disabling them while adding constraints makes MariaDB record RESTRICT as NO ACTION).
 out.push("SET FOREIGN_KEY_CHECKS = 0;", "SET UNIQUE_CHECKS = 0;", "", ...seed, "");
 out.push("SET UNIQUE_CHECKS = 1;", "SET FOREIGN_KEY_CHECKS = 1;", "");
@@ -78,6 +80,32 @@ const file = "database/gharo-properties.sql";
 writeFileSync(file, out.join("\n"), "utf8");
 const bytes = Buffer.byteLength(out.join("\n"));
 console.log(`✓ ${file}: ${migrations.length} migration(s), ${seed.length} content statements, ${(bytes / 1024).toFixed(0)} KB`);
+
+// ---- optional demonstration listings (NOT for production) ----
+const demo = seedStatements("demo");
+mkdirSync("database/optional", { recursive: true });
+writeFileSync(
+  "database/optional/demo-listings.sql",
+  [
+    "-- =====================================================================",
+    "-- Gharo Properties — OPTIONAL demonstration listings (NOT real inventory)",
+    `-- Generated ${new Date().toISOString()} by scripts/build-sql.ts — do not edit by hand.`,
+    "-- Illustrative properties, rentals and one land-cutting layout, all flagged is_demo = 1 and shown on the",
+    "-- site with a 'Demonstration' badge. For staging / review only. Do NOT import on the live website.",
+    "-- Import AFTER gharo-properties.sql. Idempotent; never overwrites existing rows.",
+    "-- To remove later: unpublish or delete each record in Admin → Listings.",
+    "-- =====================================================================",
+    "",
+    "SET NAMES utf8mb4;",
+    "SET time_zone = '+00:00';",
+    "SET FOREIGN_KEY_CHECKS = 0;",
+    ...demo,
+    "SET FOREIGN_KEY_CHECKS = 1;",
+    "",
+  ].join("\n"),
+  "utf8"
+);
+console.log(`✓ database/optional/demo-listings.sql: ${demo.length} statements (demonstration only)`);
 
 // ---- upgrade files for EXISTING installations (one per migration after the initial one) ----
 // Each contains that migration's DDL, its migration-history record and the idempotent content inserts

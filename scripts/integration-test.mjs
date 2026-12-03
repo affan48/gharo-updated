@@ -111,7 +111,8 @@ try {
 
   /* ============ 2. authentication ============ */
   {
-    const before = await one("SELECT COUNT(*) AS n FROM sessions");
+    // login also purges EXPIRED sessions, so compare by creation time rather than by total count
+    const loginStart = await one("SELECT UTC_TIMESTAMP(3) AS t");
     await page.goto(BASE + "/admin/login", { waitUntil: "load" });
     await page.fill("#email", ADMIN.email);
     await page.fill("#password", ADMIN.password + "x");
@@ -124,8 +125,8 @@ try {
     check("Super Admin login works", page.url() === BASE + "/admin");
     const cookie = (await admin.cookies()).find((c) => c.name === "gp_session");
     check("session cookie is HTTP-only + SameSite=Lax", cookie && cookie.httpOnly && cookie.sameSite === "Lax");
-    const s = await one("SELECT COUNT(*) AS n FROM sessions");
-    check("session stored in MySQL (hashed token)", s.n > before.n);
+    const s = await one("SELECT COUNT(*) AS n, SUM(token_hash = ?) AS plain FROM sessions WHERE created_at >= ?", [cookie?.value ?? "", loginStart.t]);
+    check("session stored in MySQL (hashed token)", Number(s.n) >= 1 && !Number(s.plain), `new=${s.n} plaintext=${s.plain}`);
     const raw = await one("SELECT COUNT(*) AS n FROM sessions WHERE token_hash = ?", [cookie?.value ?? ""]);
     check("raw session token is NOT stored in the database", raw.n === 0);
     const dash = await page.textContent("main");

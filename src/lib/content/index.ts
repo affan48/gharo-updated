@@ -189,7 +189,8 @@ export const getProperties = cached(
     const data = await db().property.findMany({ where: { status: "published", deletedAt: null }, orderBy: [{ listedOn: "desc" }, { createdAt: "desc" }], include: { images: { orderBy: { position: "asc" } } } });
     return rows(data).map(mapProperty);
   },
-  () => demoProperties
+  // demonstration listings only for a site running WITHOUT a database (local preview); never on a DB error
+  () => (isDatabaseConfigured() ? [] : demoProperties)
 );
 
 export async function getProperty(slug: string) {
@@ -203,7 +204,7 @@ export const getRentals = cached(
     const data = await db().rental.findMany({ where: { status: "published", deletedAt: null }, orderBy: { createdAt: "desc" }, include: { images: { orderBy: { position: "asc" } } } });
     return rows(data).map(mapRental);
   },
-  () => demoRentals
+  () => (isDatabaseConfigured() ? [] : demoRentals)
 );
 
 export const getServices = cached(
@@ -270,7 +271,7 @@ export const getLandProjects = cached(
     const data = await db().landProject.findMany({ where: { status: "published" }, include: { property: { select: { slug: true } }, parcels: { orderBy: { position: "asc" } } } });
     return rows(data).map(mapLandProject);
   },
-  () => defaultLandProjects
+  () => (isDatabaseConfigured() ? [] : defaultLandProjects)
 );
 
 export async function getLandProjectForProperty(slug: string) {

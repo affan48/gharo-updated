@@ -4,7 +4,7 @@ import MountWhenNear from "@/components/ui/MountWhenNear";
 import { useSiteData } from "@/components/layout/SiteData";
 import { embedUrl } from "@/lib/google/maps";
 import { useMapSurface } from "@/lib/google/useGoogle";
-import { canUse, countLoad } from "@/lib/maps/health";
+import { useCanUse, countLoad } from "@/lib/maps/health";
 import { LocationActions } from "./shared";
 
 /**
@@ -16,6 +16,7 @@ export default function ContactMap() {
   const { settings } = useSiteData();
   const c = settings.contact;
   const plan = useMapSurface(settings.maps, "contact");
+  const usable = useCanUse(); // hydration-safe
   const name = c.isPlaceholder ? "Gharo (office location to be confirmed)" : settings.brand.name;
   const mapType = plan.mode === "roadmap" ? "roadmap" : "satellite";
   const src = embedUrl(c.officeLat, c.officeLng, 15, mapType);
@@ -24,7 +25,7 @@ export default function ContactMap() {
   if (plan.off) return null;
   // Embed is its own API: independent of the Maps JavaScript API health (a 2D quota problem does not affect it).
   // A cross-origin iframe exposes no error signal, so only loads are counted (local counter, not official metrics).
-  const useEmbed = plan.wanted && !!src && canUse("embed");
+  const useEmbed = plan.wanted && !!src && usable("embed");
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-3">

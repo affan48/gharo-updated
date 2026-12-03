@@ -176,6 +176,8 @@ check("selecting a property opens its panel", await p.isVisible("[data-explorer-
 check("panel shows the non-cadastral disclaimer", await p.isVisible("text=/not cadastral records/i"));
 await p.screenshot({ path: `${OUT}/land-explorer.png`, timeout: 90000 }).catch(() => {});
 
+// React hydration mismatches (minified #418/#423/#425 in production) are regressions, not noise
+check("no React hydration errors on any page", !errors.some((e) => /Minified React error #(418|423|425)|Hydration failed/i.test(e)), errors.find((e) => /#418|#423|#425|Hydration/i.test(e))?.slice(0, 120) ?? "");
 console.log(results.join("\n"));
 console.log("\nERRORS:", errors.filter((e) => !e.includes("GL Driver") && !e.includes("503")).length ? errors : "none");
 await b.close();

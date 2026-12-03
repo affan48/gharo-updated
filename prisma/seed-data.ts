@@ -73,8 +73,23 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
   enquiry_manager: ["dashboard", "enquiries"],
 };
 
-export function seedStatements(): string[] {
+/**
+ * Which listings (properties, rentals, land-cutting projects) to include:
+ *  - "genuine" (default, production): only records with isDemo = false. Demonstration inventory is never part
+ *    of a production install.
+ *  - "all": genuine + demonstration listings (local development / QA). Set SEED_LISTINGS=all.
+ *  - "demo": ONLY the demonstration listings (database/optional/demo-listings.sql).
+ */
+export type ListingMode = "genuine" | "all" | "demo";
+export function listingMode(): ListingMode {
+  const v = process.env.SEED_LISTINGS;
+  return v === "all" || v === "demo" ? v : "genuine";
+}
+
+export function seedStatements(mode: ListingMode = listingMode()): string[] {
   const out: string[] = [];
+  const listing: string[] = [];
+  const keep = (x: { isDemo: boolean }) => mode === "all" || (mode === "demo" ? x.isDemo : !x.isDemo);
 
   for (const r of ROLES) out.push(insert("roles", r));
   for (const [id, label] of PERMISSIONS) out.push(insert("permissions", { id, label }));
@@ -180,8 +195,8 @@ export function seedStatements(): string[] {
       })
     );
 
-  for (const p of properties) {
-    out.push(
+  for (const p of properties.filter(keep)) {
+    listing.push(
       insert("properties", {
         id: sid(`property:${p.slug}`),
         slug: p.slug,
@@ -219,13 +234,13 @@ export function seedStatements(): string[] {
       })
     );
     p.images.forEach((url, i) =>
-      out.push(insert("property_images", { id: sid(`property-image:${p.slug}:${i}`), property_id: sid(`property:${p.slug}`), url, alt: `${p.title} — satellite context`, position: i }))
+      listing.push(insert("property_images", { id: sid(`property-image:${p.slug}:${i}`), property_id: sid(`property:${p.slug}`), url, alt: `${p.title} — satellite context`, position: i }))
     );
   }
 
-  for (const r of rentals) {
+  for (const r of rentals.filter(keep)) {
     const amount = "type" in r.rent ? null : r.rent;
-    out.push(
+    listing.push(
       insert("rentals", {
         id: sid(`rental:${r.slug}`),
         slug: r.slug,
@@ -251,7 +266,7 @@ export function seedStatements(): string[] {
         updated_at: NOW,
       })
     );
-    out.push(insert("rental_images", { id: sid(`rental-image:${r.slug}:0`), rental_id: sid(`rental:${r.slug}`), url: r.image, alt: r.title, position: 0 }));
+    listing.push(insert("rental_images", { id: sid(`rental-image:${r.slug}:0`), rental_id: sid(`rental:${r.slug}`), url: r.image, alt: r.title, position: 0 }));
   }
 
   for (const r of roadsJson.roads)
@@ -303,8 +318,8 @@ export function seedStatements(): string[] {
       })
     );
 
-  for (const lp of defaultLandProjects) {
-    out.push(
+  for (const lp of defaultLandProjects.filter(keep)) {
+    listing.push(
       insert("land_projects", {
         id: sid(`land:${lp.slug}`),
         slug: lp.slug,
@@ -323,7 +338,7 @@ export function seedStatements(): string[] {
       })
     );
     lp.parcels.forEach((p, i) =>
-      out.push(
+      listing.push(
         insert("land_parcels", {
           id: sid(`parcel:${lp.slug}:${p.plotNumber}`),
           project_id: sid(`land:${lp.slug}`),
@@ -358,5 +373,5 @@ export function seedStatements(): string[] {
         `UPDATE \`page_sections\` SET \`${col}\` = JSON_SET(\`${col}\`, '$.eyebrow', 'Interactive Land Explorer', '$.description', ${lit(LAND_EXPLORER_DESCRIPTION)}) WHERE \`type\` = 'landExplorer' AND JSON_UNQUOTE(JSON_EXTRACT(\`${col}\`, '$.eyebrow')) = 'Land Cutting Explorer';`
     )
   );
-  return out;
+  return mode === "demo" ? listing : [...out, ...listing];
 }

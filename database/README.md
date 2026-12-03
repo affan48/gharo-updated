@@ -5,7 +5,12 @@ A single SQL file for **phpMyAdmin** (or the `mysql` / `mariadb` command line) t
 1. **Structure** — every table, index and foreign key (the Prisma migrations in `prisma/migrations/`, in order).
 2. **Migration history** — a `_prisma_migrations` table recording those migrations, so `npm run db:deploy` later applies only *new* migrations.
 3. **Default data** — the 4 roles, 17 permissions and the role → permission matrix.
-4. **All existing website content** — pages and sections, settings, animation settings, navigation, services, SEO, property categories, map locations (including the verified Dhabeji SEZ facts), routes, zones, the eight connectivity chapters, listings (still flagged as demonstration) and the illustrative land-cutting project.
+4. **All website content** — pages and sections, global/map/Land Explorer/regional-map settings, animation settings, navigation, services, SEO, the four policy pages, property categories, map locations (including the verified Dhabeji SEZ and CPEC facts), verified routes and zones, the nine connectivity chapters (09 = CPEC & Industrial Connectivity) and the API-health table.
+5. **Listings: genuine records only.** The production file contains **no demonstration inventory**, so the live site starts with no listings ("New land opportunities coming soon"). Add real properties in Admin → Listings.
+
+## Optional: demonstration listings (`optional/demo-listings.sql`) — not for production
+
+8 illustrative properties, 6 rentals and one illustrative land-cutting layout, all flagged `is_demo = 1` and badged "Demonstration" on the site. For a staging/review copy only: import **after** `gharo-properties.sql`. Do **not** import on the live website. Locally, `SEED_LISTINGS=all npm run db:seed` loads them.
 
 It deliberately contains **no** `CREATE DATABASE`, `DROP DATABASE` or `USE` statements, no database or user names, **no user accounts and no passwords**.
 
@@ -15,7 +20,7 @@ It deliberately contains **no** `CREATE DATABASE`, `DROP DATABASE` or `USE` stat
 2. phpMyAdmin → click the database → **Import** → choose this file → **Import**.
 3. Create the first administrator on the server: `npm run admin:create`.
 
-Requires MySQL 8.0+ or MariaDB 10.6+. File size is ~170 KB (well under phpMyAdmin's usual upload limit).
+Requires MySQL 8.0+ or MariaDB 10.6+. File size is ~200 KB (well under phpMyAdmin's usual upload limit).
 
 ## Import from a terminal
 
@@ -37,7 +42,17 @@ Import into an **empty** database. If the tables already exist, the import stops
 
 Terminal alternative: `npm run db:deploy && npm run db:seed`.
 
-Current upgrades: `20261130191132_policy_pages.sql` — adds `pages.kind`, `footer_label`, `show_in_footer`, `footer_position` and the policy pages. Verified on a copy of the previous release's database: policy pages added, admin edits and enquiries preserved, no schema drift.
+Current upgrades (import in this order, skipping any already listed in `_prisma_migrations`):
+
+| File | Adds |
+| --- | --- |
+| `20261130191132_policy_pages.sql` | `pages.kind`, `footer_label`, `show_in_footer`, `footer_position` and the policy pages |
+| `20261201181545_property_address.sql` | `properties.address` |
+| `20261202185337_map_system.sql` | map-system columns (locations, routes, zones, chapters, property Map & Location fields), `map_health_events`, chapter 09 and the CPEC content |
+
+Upgrade files never add demonstration listings and never overwrite rows edited in the admin.
+
+Earlier note on the first upgrade: `20261130191132_policy_pages.sql` — adds `pages.kind`, `footer_label`, `show_in_footer`, `footer_position` and the policy pages. Verified on a copy of the previous release's database: policy pages added, admin edits and enquiries preserved, no schema drift.
 
 ## Regenerating
 

@@ -238,3 +238,16 @@ const subscribe = (fn: () => void) => {
 export function useMapHealth(): number {
   return useSyncExternalStore(subscribe, () => version, () => 0);
 }
+
+const noSubscribe = () => () => {};
+/**
+ * Render-time provider check that is safe during hydration. The breaker state lives in localStorage, which the
+ * server cannot see, so the hydration render answers exactly like the server ("usable") and the real state applies
+ * in the immediate re-render. Nothing is requested in between: the hooks that load Google re-check `canUse` in
+ * their effects before creating anything. Use plain `canUse` inside effects and event handlers.
+ */
+export function useCanUse(): (p: Provider) => boolean {
+  useMapHealth(); // re-render when a breaker opens / closes
+  const hydrated = useSyncExternalStore(noSubscribe, () => true, () => false);
+  return (p) => (hydrated ? canUse(p) : true);
+}

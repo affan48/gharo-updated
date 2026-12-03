@@ -2,7 +2,7 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { directionsUrl, googleStatus, loadGoogle, MAP_ID, openInMapsUrl, reportGoogleFailure, supportsWebGL2 } from "@/lib/google/maps";
-import { begin, canUse, fail as healthFail, health, ok, useMapHealth } from "@/lib/maps/health";
+import { begin, canUse, fail as healthFail, health, ok, useCanUse } from "@/lib/maps/health";
 
 const broken = (p: "g2d" | "g3d") => ["quota", "unavailable", "temporary"].includes(health(p).state);
 
@@ -29,7 +29,7 @@ export function useGoogleMap2D(ref: React.RefObject<HTMLDivElement | null>, init
   const [map, setMap] = useState<google.maps.Map | null>(null);
   const [failed, setFailed] = useState(false);
   const first = useRef(init);
-  useMapHealth(); // re-render when the breaker opens (e.g. quota exhausted mid-session) → hand over once
+  const usable = useCanUse(); // re-render when the breaker opens (e.g. quota exhausted mid-session) → hand over once
   useEffect(() => {
     if (!enabled) return; // each map load is billable — create only when actually shown
     if (!canUse("g2d")) return; // breaker open: do not request Google 2D at all this page view
@@ -101,7 +101,7 @@ export function useGoogleMap2D(ref: React.RefObject<HTMLDivElement | null>, init
       if (host && (googleStatus() === "failed" || broken("g2d"))) parkGoogleHost(host);
     };
   }, [ref, enabled]);
-  return { map, failed: failed || (enabled && !canUse("g2d")) };
+  return { map, failed: failed || (enabled && !usable("g2d")) };
 }
 
 /** Creates ONE Google 3D map (Map3DElement) inside the container. Requires WebGL2. */
@@ -109,7 +109,7 @@ export function useGoogleMap3D(ref: React.RefObject<HTMLDivElement | null>, init
   const [map3d, setMap3d] = useState<google.maps.maps3d.Map3DElement | null>(null);
   const [failed, setFailed] = useState(false);
   const first = useRef(init);
-  useMapHealth();
+  const usable = useCanUse();
   useEffect(() => {
     if (!enabled) return;
     if (!canUse("g3d")) return;
@@ -160,7 +160,7 @@ export function useGoogleMap3D(ref: React.RefObject<HTMLDivElement | null>, init
       el?.remove();
     };
   }, [ref, enabled]);
-  return { map3d, failed: failed || (enabled && !canUse("g3d")) };
+  return { map3d, failed: failed || (enabled && !usable("g3d")) };
 }
 
 /* ------------------------------ UI pieces ------------------------------ */

@@ -2,7 +2,7 @@
 import { useSyncExternalStore } from "react";
 import type { MapSettings, MapSurfaceKey } from "@/lib/content/schema";
 import { googleConfigured, googleStatus, onGoogleStatus, type GoogleStatus } from "./maps";
-import { canUse, useMapHealth } from "@/lib/maps/health";
+import { useCanUse } from "@/lib/maps/health";
 
 /** Live loader status (re-renders when Google loads or fails). */
 export function useGoogleStatus(): GoogleStatus {
@@ -24,7 +24,7 @@ export type SurfacePlan = {
 /** Resolves which provider/mode a map surface uses, from admin settings + key availability + live status. */
 export function useMapSurface(cfg: MapSettings | undefined, surface: MapSurfaceKey): SurfacePlan {
   const status = useGoogleStatus();
-  useMapHealth(); // re-plan when a provider's breaker opens/closes
+  const canUse = useCanUse(); // re-plans when a provider's breaker opens/closes; hydration-safe
   const c = cfg ?? ({ provider: "google", mode: "hybrid", surfaces: {} } as unknown as MapSettings);
   const s = (c.surfaces as Record<string, { provider: string; mode: string; height: number } | undefined>)?.[surface] ?? { provider: "inherit", mode: "inherit", height: 0 };
   const provider = s.provider === "inherit" ? c.provider : s.provider;
