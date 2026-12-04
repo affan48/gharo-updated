@@ -8,6 +8,7 @@ import { FeaturedSection, FinalCTASection, LandExplorerSection, PerspectiveSecti
 import { ApproachSequence } from "@/components/about/AboutSections";
 import PolicyDocument, { type PolicyContext } from "./PolicyDocument";
 import { CtaBlock, ImageTextBlock, PageHeroBlock, RegionBlock, RichTextBlock, StatementBlock } from "./Blocks";
+import { CardsBlock, ChecklistBlock, DocumentationSection, OverseasSection, ProjectsBlock } from "./FinalSections";
 
 export interface RenderData {
   properties?: Property[];
@@ -24,31 +25,46 @@ export interface RenderData {
   policy?: PolicyContext;
 }
 
-/** Renders schema-validated sections in their published order. Unknown/broken types are skipped, never fatal. */
+/**
+ * Renders schema-validated sections in their published order. Unknown/broken types are skipped, never fatal.
+ * On the homepage each section's chapter number ("01", "02" …) follows its saved position, so adding, hiding or
+ * reordering sections in the Sections Manager keeps the numbering consistent.
+ */
 export default function SectionRenderer({ sections, data }: { sections: Section[]; data: RenderData }) {
   return (
     <>
-      {sections.map((s) => {
+      {sections.map((s, i) => {
         const c = s.content;
+        const n = data.isHome ? String(i + 1).padStart(2, "0") : undefined;
         switch (s.type) {
           case "hero":
-            return <HeroSection key={s.id} content={c} />;
+            return <HeroSection key={s.id} content={c} total={String(sections.length).padStart(2, "0")} />;
           case "intro":
-            return <PerspectiveSection key={s.id} content={c} />;
+            return <PerspectiveSection key={s.id} content={c} n={n} />;
           case "connectivity":
-            return <ConnectivitySection key={s.id} content={c} />;
+            return <ConnectivitySection key={s.id} content={c} n={n} />;
           case "why":
-            return <WhyGharoSection key={s.id} content={c} />;
+            return <WhyGharoSection key={s.id} content={c} n={n} />;
           case "featured":
-            return <FeaturedSection key={s.id} content={c} properties={data.properties ?? []} />;
+            return <FeaturedSection key={s.id} content={c} properties={data.properties ?? []} n={n} />;
           case "landExplorer":
-            return data.explorerItems ? <LandExplorerSection key={s.id} content={c} items={data.explorerItems} /> : null;
+            return data.explorerItems ? <LandExplorerSection key={s.id} content={c} items={data.explorerItems} n={n} /> : null;
           case "services":
-            return <ServicesSection key={s.id} content={c} services={data.services ?? []} />;
+            return <ServicesSection key={s.id} content={c} services={data.services ?? []} n={n} />;
           case "philosophy":
-            return <PhilosophySection key={s.id} content={c} />;
+            return <PhilosophySection key={s.id} content={c} n={n} />;
+          case "documentation":
+            return <DocumentationSection key={s.id} content={c} n={n} />;
+          case "overseas":
+            return <OverseasSection key={s.id} content={c} n={n} />;
+          case "cards":
+            return <CardsBlock key={s.id} content={c} />;
+          case "checklist":
+            return <ChecklistBlock key={s.id} content={c} />;
+          case "projects":
+            return <ProjectsBlock key={s.id} content={c} />;
           case "cta":
-            return data.isHome ? <FinalCTASection key={s.id} content={c} /> : <CtaBlock key={s.id} content={c} />;
+            return data.isHome ? <FinalCTASection key={s.id} content={c} n={n} /> : <CtaBlock key={s.id} content={c} />;
           case "pageHero":
             return (
               <PageHeroBlock key={s.id} content={c} n={data.pageNumber}>

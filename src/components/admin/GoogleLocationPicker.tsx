@@ -1,7 +1,7 @@
 /// <reference types="google.maps" />
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { googleConfigured } from "@/lib/google/maps";
+import { useGoogleConfig } from "@/lib/google/useGoogle";
 import { markerEl, useGoogleMap2D } from "@/components/gmap/shared";
 import PlacesSearch from "@/components/gmap/PlacesSearch";
 import { parseLocationText } from "@/lib/maps-link";
@@ -47,7 +47,8 @@ export default function GoogleLocationPicker({ lat, lng, onChange, height = 340 
   const ref = useRef<HTMLDivElement>(null);
   const valid = ok(lat, lng);
   const start = valid ? { lat, lng } : { lat: 24.742, lng: 67.5931 };
-  const { map, failed } = useGoogleMap2D(ref, { center: start, zoom: valid ? 16 : 12, mode: "hybrid", gesture: "greedy" }, googleConfigured());
+  const googleReady = useGoogleConfig().maps;
+  const { map, failed } = useGoogleMap2D(ref, { center: start, zoom: valid ? 16 : 12, mode: "hybrid", gesture: "greedy" }, googleReady);
   const marker = useRef<google.maps.marker.AdvancedMarkerElement | null>(null);
   const changeRef = useRef(onChange);
   const [mode, setMode] = useState<"hybrid" | "satellite" | "roadmap">("hybrid");
@@ -95,7 +96,7 @@ export default function GoogleLocationPicker({ lat, lng, onChange, height = 340 
     if ((map?.getZoom() ?? 0) < 16) map?.setZoom(17);
   };
 
-  if (!googleConfigured() || failed)
+  if (!googleReady || failed)
     return (
       <div className="space-y-2">
         <PasteLocation onPick={(la, ln) => changeRef.current(round(la), round(ln))} />

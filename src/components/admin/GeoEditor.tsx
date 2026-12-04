@@ -4,7 +4,7 @@ import type * as ML from "maplibre-gl";
 import { getMaplibre, withTileFallback } from "@/lib/maplibre";
 import { baseStyle, ARCH_LAYERS } from "@/components/map/mapStyle";
 import { closeRing, parseCoordinateText, parseGeoJSON, parseKML, validateRing, type Ring } from "@/lib/geometry";
-import { googleConfigured } from "@/lib/google/maps";
+import { useGoogleConfig } from "@/lib/google/useGoogle";
 import GoogleGeoCanvas from "./GoogleGeoCanvas";
 
 const maplibregl = getMaplibre();
@@ -69,7 +69,10 @@ export default function GeoEditor({ value, onChange: setValue, center = [67.581,
   const [paste, setPaste] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   // Google satellite imagery when configured (sharper for plot work); the open-data map remains available
-  const [provider, setProvider] = useState<"google" | "open">(googleConfigured() && kind === "polygon" ? "google" : "open");
+  const googleReady = useGoogleConfig().maps; // hydration-safe
+  // the user's explicit choice wins; otherwise Google when configured (derived, so server and client markup match)
+  const [providerChoice, setProvider] = useState<"google" | "open" | null>(null);
+  const provider = providerChoice ?? (googleReady && kind === "polygon" ? "google" : "open");
   const [fitKey, setFitKey] = useState(0);
   const ring = useMemo(() => (value && value.length ? (isLine ? value : closeRing(value)) : null), [value, isLine]);
   const check = ring ? (isLine ? validateLine(ring) : validateRing(ring)) : null;
@@ -205,7 +208,7 @@ export default function GeoEditor({ value, onChange: setValue, center = [67.581,
     <div className="space-y-2">
       <div className="flex items-center gap-1 text-xs">
         <span className="text-slate-500">Imagery:</span>
-        {googleConfigured() && !isLine && (
+        {googleReady && !isLine && (
           <button type="button" aria-pressed={provider === "google"} onClick={() => setProvider("google")} className={`rounded px-2 py-1 ${provider === "google" ? "bg-slate-900 text-white" : "text-slate-700 hover:bg-slate-100"}`}>
             Google satellite
           </button>

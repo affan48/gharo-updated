@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useId, useRef, useState } from "react";
-import { PLACES_KEY } from "@/lib/google/maps";
+import { placesKey } from "@/lib/google/maps";
+import { useGoogleConfig } from "@/lib/google/useGoogle";
 import { begin, canUse, fail as healthFail, ok as healthOk } from "@/lib/maps/health";
 
 export interface PlacePick {
@@ -39,6 +40,7 @@ export default function PlacesSearch({
   label?: string;
 }) {
   const id = useId();
+  const placesReady = useGoogleConfig().places; // hydration-safe runtime config
   const [q, setQ] = useState("");
   const [items, setItems] = useState<Suggestion[]>([]);
   const [open, setOpen] = useState(false);
@@ -51,7 +53,7 @@ export default function PlacesSearch({
 
   useEffect(() => {
     const term = q.trim();
-    if (!PLACES_KEY || term.length < 2) return; // short input shows no suggestions (derived below)
+    if (!placesKey() || term.length < 2) return; // short input shows no suggestions (derived below)
     if (!canUse("places")) return; // breaker open (quota/config) — do not send requests; manual coordinates still work
     const hit = cache.current.get(term.toLowerCase());
     if (hit) {
@@ -68,7 +70,7 @@ export default function PlacesSearch({
         const res = await fetch(`${ENDPOINT}/places:autocomplete`, {
           method: "POST",
           signal: ac.signal,
-          headers: { "Content-Type": "application/json", "X-Goog-Api-Key": PLACES_KEY, "X-Goog-FieldMask": "suggestions.placePrediction.placeId,suggestions.placePrediction.structuredFormat" },
+          headers: { "Content-Type": "application/json", "X-Goog-Api-Key": placesKey(), "X-Goog-FieldMask": "suggestions.placePrediction.placeId,suggestions.placePrediction.structuredFormat" },
           body: JSON.stringify({ input: term, sessionToken: token.current, regionCode: "pk", languageCode: "en", locationBias: { circle: { center: { latitude: bias.lat, longitude: bias.lng }, radius: Math.min(50000, Math.max(1, bias.radius)) } } /* API maximum: 50 km */ }),
         });
         const j = await res.json();
@@ -102,7 +104,7 @@ export default function PlacesSearch({
     setQ(s.main);
     try {
       const res = await fetch(`${ENDPOINT}/places/${encodeURIComponent(s.placeId)}?sessionToken=${encodeURIComponent(token.current)}`, {
-        headers: { "X-Goog-Api-Key": PLACES_KEY, "X-Goog-FieldMask": "id,location,formattedAddress" /* Essentials fields only — displayName would bill the Pro SKU */ },
+        headers: { "X-Goog-Api-Key": placesKey(), "X-Goog-FieldMask": "id,location,formattedAddress" /* Essentials fields only — displayName would bill the Pro SKU */ },
       });
       const j = await res.json();
       if (!res.ok || !j.location) throw new Error("Could not load that place.");
@@ -115,7 +117,7 @@ export default function PlacesSearch({
     }
   };
 
-  if (!PLACES_KEY) return null;
+  if (!placesReady) return null;
   const dark = theme === "dark";
   const shown = q.trim().length >= 2 ? items : [];
   return (

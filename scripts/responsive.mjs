@@ -5,7 +5,7 @@ import fs from "node:fs/promises";
 
 const BASE = process.argv[2] ?? "http://localhost:3200";
 const WIDTHS = [320, 360, 375, 390, 414, 430, 768, 1024, 1280, 1440, 1920];
-const ROUTES = ["/", "/about", "/properties", "/properties/gharo-n5-industrial-frontage", "/map", "/rent", "/services", "/contact", "/privacy-policy", "/terms-and-conditions", "/investment-disclaimer", "/cookie-policy"];
+const ROUTES = ["/", "/why-gharo", "/properties", "/properties/gharo-n5-industrial-frontage", "/location-intelligence", "/investment-insights", "/rent", "/services", "/contact", "/privacy-policy", "/terms-and-conditions", "/investment-disclaimer", "/cookie-policy"];
 const OUT = "scripts/raw/responsive";
 await fs.mkdir(OUT, { recursive: true });
 const b = await chromium.launch({ executablePath: process.env.CHROME_PATH ?? "C:/Program Files/Google/Chrome/Application/chrome.exe", args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
@@ -66,7 +66,7 @@ for (const w of WIDTHS) {
     if (r === "/" || r === "/properties") await p.screenshot({ path: `${OUT}/w${w}${r.replace(/\//g, "_") || "_home"}.png`, timeout: 90000 }).catch(() => {});
   }
   // menu: all 7 links visible inside the viewport after opening
-  await p.goto(BASE + "/about", { waitUntil: "load" });
+  await p.goto(BASE + "/why-gharo", { waitUntil: "load" });
   await p.waitForTimeout(1500);
   await p.click('button[aria-controls="site-menu"]');
   await p.waitForTimeout(1400);
@@ -78,7 +78,7 @@ for (const w of WIDTHS) {
   checks++;
   // header height must not change between top-of-page and scrolled states
   await p.keyboard.press("Escape");
-  await p.goto(BASE + "/about", { waitUntil: "load" });
+  await p.goto(BASE + "/why-gharo", { waitUntil: "load" });
   await p.waitForTimeout(1200);
   const h0 = await p.evaluate(() => Math.round(document.querySelector("[data-site-header]")?.getBoundingClientRect().height ?? 0));
   await p.evaluate(() => window.scrollTo(0, 600));

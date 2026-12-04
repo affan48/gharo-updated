@@ -115,8 +115,21 @@ export function mapRental(r: any): Rental & { description?: string; leaseTerms?:
   };
 }
 
-export function mapService(r: any): Service {
-  return { number: r.number, slug: r.slug, title: r.title, short: r.short, description: r.description, points: r.points ?? [], image: r.image || "/images/aerial/gharo.webp" };
+export function mapService(r: any, index = 0): Service {
+  return {
+    number: String(index + 1).padStart(2, "0"),
+    slug: r.slug,
+    title: r.title,
+    short: r.short,
+    description: r.description,
+    points: r.points ?? [],
+    image: r.image || "/images/aerial/gharo.webp",
+    ctaLabel: r.cta_label ?? "",
+    ctaHref: r.cta_href ?? "",
+    videoUrl: r.video_url ?? "",
+    videoPoster: r.video_poster ?? "",
+    videoCaption: r.video_caption ?? "",
+  };
 }
 
 export function mapLocation(r: any): GeoLocation {

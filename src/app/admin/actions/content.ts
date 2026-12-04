@@ -4,7 +4,7 @@ import { requireAction } from "@/lib/admin/auth";
 import { audit, invalidate } from "@/lib/admin/audit";
 import { ok, run, type ActionResult } from "@/lib/admin/result";
 import { parseSectionContent, parseSettings, SECTION_TYPES, seoSchema, settingsSchema } from "@/lib/content/schema";
-import { SYSTEM_PAGES } from "@/lib/content/defaults";
+import { RETIRED_SLUGS, SYSTEM_PAGES } from "@/lib/content/defaults";
 import { dropMediaRefs, syncMediaRefs } from "@/lib/media/refs";
 import { sanitizeRichText } from "@/lib/sanitize";
 import type { Prisma } from "@/generated/prisma/client";
@@ -19,7 +19,7 @@ export async function createPage(input: { title: string; slug: string }): Promis
   return run(async () => {
     const { staff, db } = await requireAction("pages");
     const v = z.object({ title: z.string().trim().min(2).max(120), slug }).parse(input);
-    if (SYSTEM_PAGES.some((p) => p.slug === v.slug) || ["admin", "api", "auth", "media", "properties"].includes(v.slug)) throw new Error("That URL is reserved.");
+    if (SYSTEM_PAGES.some((p) => p.slug === v.slug) || (RETIRED_SLUGS as readonly string[]).includes(v.slug) || ["admin", "api", "auth", "media", "properties"].includes(v.slug)) throw new Error("That URL is reserved.");
     const hero = json(parseSectionContent({ eyebrow: v.title, headline: v.title }));
     const body = json(parseSectionContent({ subheadline: "Introduce this page…" }));
     const page = await db.page.create({
@@ -288,14 +288,25 @@ export async function saveNavigation(items: unknown[]): Promise<ActionResult> {
 
 /* ------------------------------ services ------------------------------ */
 
+const linkish = z
+  .string()
+  .trim()
+  .max(1000)
+  .refine((v) => v === "" || v.startsWith("/") || /^https:\/\//.test(v), "Use a site path (/…) or an https:// link.")
+  .default("");
 const serviceSchema = z.object({
   slug,
   number: z.string().max(4).default(""),
   title: z.string().trim().min(2).max(120),
-  short: z.string().max(240).default(""),
+  short: z.string().max(400).default(""),
   description: z.string().max(2000).default(""),
   points: z.array(z.string().max(120)).max(10).default([]),
   image: z.string().max(1000).default(""),
+  ctaLabel: z.string().trim().max(80).default(""),
+  ctaHref: linkish,
+  videoUrl: linkish,
+  videoPoster: z.string().max(1000).default(""),
+  videoCaption: z.string().trim().max(300).default(""),
   status: z.enum(["draft", "published", "archived"]).default("published"),
 });
 
@@ -305,6 +316,8 @@ export async function saveService(id: string | null, input: unknown): Promise<Ac
     const v = serviceSchema.parse(input);
     const row = id ? await db.service.update({ where: { id }, data: v, select: { id: true } }) : await db.service.create({ data: { ...v, position: 99 }, select: { id: true } });
     await syncMediaRefs("service", row.id, "image", v.image);
+    await syncMediaRefs("service", row.id, "videoUrl", v.videoUrl);
+    await syncMediaRefs("service", row.id, "videoPoster", v.videoPoster);
     await audit(db, staff, id ? "service.update" : "service.create", "service", row.id);
     invalidate("services");
     return ok("Service saved.", { id: row.id });

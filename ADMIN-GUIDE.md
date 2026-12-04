@@ -41,6 +41,36 @@ Permissions are checked on the server for every page, action, upload and downloa
 
 Changing a page's URL automatically creates a permanent redirect from the old address.
 
+### The seven pages (2026-12 structure)
+
+| Page | URL | Main editable sections |
+| --- | --- | --- |
+| 01 Home | `/` | Hero, brand introduction (with credibility points), Regional Connectivity map text, Why Gharo cards + CTA, **Documentation & transfer assistance**, Selected Opportunities, Interactive Land Explorer text, services intro, investment philosophy, **Overseas Pakistanis**, final call to action |
+| 02 Why Gharo? | `/why-gharo` | Hero, investor perspective, regional connectivity cards, corridor map, **Regional projects** (verified panels), land categories, closing CTA |
+| 03 Properties | `/properties` | Hero; listings come from Listings → Properties |
+| 04 Location Intelligence | `/location-intelligence` | Hero; the map and its locations/routes/zones come from Maps → Regional Connectivity |
+| 05 Investment Insights | `/investment-insights` | Hero, **interactive due-diligence checklist**, documentation insights, industrial considerations, overseas guidance, disclaimer |
+| 06 Our Services | `/services` | Hero and closing CTA; the five services come from **Services** |
+| 07 Contact | `/contact` | Hero; contact details come from Global Settings |
+
+`/about` now redirects to Why Gharo? and `/map` to Location Intelligence. `/rent` remains available as a secondary page (not in the menu). The homepage section numbers (01, 02 …) follow the saved order automatically.
+
+**Copy placeholders:** in the introduction, Overseas trust statement and similar fields you can type `{established}` (→ 2003) and `{years}` (→ years since then, calculated automatically).
+
+### Documentation & transfer assistance (Home)
+
+Eyebrow, headline, description, the list of service areas, the supporting statement, two CTAs and the **WhatsApp opening message**. When a confirmed WhatsApp number is set in Global Settings the primary CTA opens WhatsApp with that message; otherwise it opens the enquiry form (*Primary CTA destination*). Optional video (hidden until a video is set and *Show video* is on).
+
+### Overseas Pakistanis (Home)
+
+Eyebrow, heading, lead sentence, description, **service highlights** (reorder with ↑ ↓), supporting image + alt text, trust statement, primary/secondary CTA labels and destinations, **WhatsApp prefilled message**, disclaimer, optional video, visibility and position (from the page's section list). Draft → preview → publish works as for every section.
+
+### Section types for new content
+
+- **Cards / key points** — headline, description, items (number/label, title, text, optional source link and note), note, CTA.
+- **Interactive checklist** — items visitors can tick; ticks stay in the visitor's browser and are never submitted.
+- **Regional projects (verified panels)** — list the *ids* of published map locations (e.g. `dhabeji-sez`, `port-qasim`); each panel shows that location's status, official source and verification date from Maps → Regional Connectivity, so there is one source of truth. *Additional entries* cover items without a verified map location (e.g. a reported project) — label their verification status honestly.
+
 ## Policies & Legal Pages
 
 **Content → Policies & Legal Pages** manages the Privacy Policy, Terms & Conditions, Property & Investment Disclaimer, Cookie Policy and any other legal page you create.
@@ -107,11 +137,19 @@ Map provider (Google or open-data only), default camera and per-page map behavio
 
 ## Enquiries
 
-Every enquiry from the website is saved here, whether or not email is configured. The *Notification* column shows **Email sent**, **Email failed** or **Stored only** (no SMTP). Open an enquiry to change its status, assign it to a colleague (assignment history is kept), and add internal notes. **Export CSV** downloads the filtered list.
+Every enquiry from the website is saved here, whether or not email is configured. The *Notification* column shows **Email sent**, **Email failed** or **Stored only** (no SMTP). Open an enquiry to change its status (new → contacted → qualified → site visit scheduled → closed), assign it to a colleague (assignment history is kept), and add internal notes. **Export CSV** downloads the filtered list (including the overseas fields).
+
+**Enquiry types:** Buy Land, Sell Land, Land Marketing, Documentation & Transfer, Industrial & Commercial Land, Development & Planning, **Overseas Property Consultation**, Arrange a Site Visit, General Enquiry, Business & Collaboration (rental enquiries from `/rent` are still accepted).
+
+**Overseas consultations** record the country of residence, enquiry purpose, preferred location, land category and preferred consultation time. Filter with **Overseas only**, **Country**, **Purpose** and **Status**. The public form never asks for passports, CNICs or ownership documents.
 
 ## Settings
 
-- **Global Settings:** branding, contact details (including the *placeholder* flag), appearance, map focus.
+- **Global Settings:** branding (including the **year established** — years of experience are calculated from it), contact details, appearance, map focus.
+  - Enter **confirmed details only**. An empty phone, WhatsApp number or business hours field is simply hidden everywhere (header menu, footer, contact page, WhatsApp buttons, property/overseas/documentation CTAs) and visitors use the enquiry form instead.
+  - Business email (shown as *Business & collaboration enquiries*), optional enquiry notification email, address label (*Karachi office*) and address, default WhatsApp message.
+  - **Office coordinates are confirmed** — leave off until the exact pin is verified; the Contact page then shows the written address with an address-based *Open in Google Maps* link instead of a map pin.
+- **Services:** the official five services — title, short and full description, highlights, image, **CTA label and destination**, optional video. The order on this page sets the numbering (01–05) on the homepage, the Services page and the footer.
 - **Header & Footer:** header call-to-action, footer text, link columns and social links.
 - **Navigation:** menu labels, links, order, visibility and preview images.
 - **Animation Settings:** scrolling feel, cursor, preloader and story lengths, clamped to safe limits.

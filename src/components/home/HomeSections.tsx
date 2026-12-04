@@ -13,30 +13,62 @@ import type { ExplorerItem } from "@/lib/explorer";
 import type { Property, Service } from "@/data/types";
 import { headlineLines, type SectionContent } from "@/lib/content/schema";
 import { CORRIDOR_FIGURES } from "@/lib/content/figures";
+import { useSiteData } from "@/components/layout/SiteData";
+import { fillTokens } from "@/lib/contact";
+
+/** Replaces {established} / {years} in admin copy (years are calculated from the established year). */
+export function useFill() {
+  const { settings } = useSiteData();
+  return (t: string) => fillTokens(t, settings.brand);
+}
 
 /** Headline lines with the admin-configured muted tail. */
 export function useLines(c: SectionContent) {
-  return headlineLines(c).map((l, i) => (i >= c.mutedFrom ? <span key={i} className="text-bone/50">{l}</span> : l));
+  const fill = useFill();
+  return headlineLines(c).map((l, i) => (i >= c.mutedFrom ? <span key={i} className="text-bone/50">{fill(l)}</span> : fill(l)));
 }
 
 /* ----------------------------- 02 Perspective ----------------------------- */
-export function PerspectiveSection({ content: c }: { content: SectionContent }) {
+export function PerspectiveSection({ content: c, n = "02" }: { content: SectionContent; n?: string }) {
   const lines = useLines(c);
+  const fill = useFill();
   return (
-    <section className="py-section relative overflow-hidden" data-chapter="02" data-chapter-title="Perspective" aria-label={c.eyebrow || "Introduction"}>
+    <section className="py-section relative overflow-hidden" data-chapter={n} data-chapter-title="Perspective" aria-label={c.eyebrow || "Introduction"}>
       <div className="arch-grid pointer-events-none absolute inset-0 opacity-40" />
       <div className="pad-x relative grid grid-cols-12 gap-y-12">
         <div className="col-span-12 lg:col-span-8">
-          <Eyebrow n="02">{c.eyebrow}</Eyebrow>
+          <Eyebrow n={n}>{c.eyebrow}</Eyebrow>
           <RevealText as="h2" className="t-hero mt-8 md:mt-10" stagger={0.12} lines={lines} />
         </div>
-        <div className="col-span-12 flex flex-col justify-end gap-8 lg:col-span-3 lg:col-start-10">
+        <div className="col-span-12 flex flex-col justify-end gap-6 lg:col-span-3 lg:col-start-10">
           {c.subheadline && (
             <Reveal>
-              <p className="t-sub text-bone/85">{c.subheadline}</p>
+              <p className="t-sub text-bone/85">{fill(c.subheadline)}</p>
+            </Reveal>
+          )}
+          {c.description && (
+            <Reveal delay={0.05}>
+              <p className="text-sm text-mist">{fill(c.description)}</p>
+            </Reveal>
+          )}
+          {c.statement && (
+            <Reveal delay={0.1}>
+              <p className="t-label text-gold">{fill(c.statement)}</p>
             </Reveal>
           )}
         </div>
+        {c.items.length > 0 && (
+          <Reveal className="col-span-12">
+            <ul className="flex flex-wrap gap-x-8 gap-y-3 border-y hairline py-5 text-sm text-bone/85" aria-label="About Gharo Properties">
+              {c.items.map((it, i) => (
+                <li key={i} className="flex items-center gap-3">
+                  <span className="h-px w-4 bg-gold" aria-hidden />
+                  {fill(it.title)}
+                </li>
+              ))}
+            </ul>
+          </Reveal>
+        )}
         <div className="col-span-12 grid grid-cols-12 gap-4 md:gap-6">
           {c.image && <ImageReveal src={c.image} alt={c.imageAlt} className="col-span-12 aspect-[16/10] md:col-span-8 md:aspect-[16/8]" sizes="(min-width: 768px) 66vw, 100vw" />}
           <div className="col-span-12 flex flex-col justify-between gap-8 md:col-span-4">
@@ -68,7 +100,7 @@ export function PerspectiveSection({ content: c }: { content: SectionContent }) 
 }
 
 /* ------------------------------ 04 Why Gharo ------------------------------ */
-export function WhyGharoSection({ content: c }: { content: SectionContent }) {
+export function WhyGharoSection({ content: c, n = "04" }: { content: SectionContent; n?: string }) {
   const wrap = useRef<HTMLElement>(null);
   const track = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
@@ -107,9 +139,9 @@ export function WhyGharoSection({ content: c }: { content: SectionContent }) {
   return (
     // Stable wrapper: GSAP pinning re-parents the section into a pin-spacer, so React must own a parent it never moves.
     <div>
-      <section ref={wrap} className="relative overflow-hidden bg-ink-2" data-chapter="04" data-chapter-title="Why Gharo" aria-label={c.eyebrow || "Why Gharo"}>
+      <section ref={wrap} className="relative overflow-hidden bg-ink-2" data-chapter={n} data-chapter-title="Why Gharo" aria-label={c.eyebrow || "Why Gharo"}>
         <div className="pad-x pointer-events-none absolute inset-x-0 top-[calc(var(--nav-h)+2vh)] z-10 flex items-center justify-between">
-          <Eyebrow n="04">{c.eyebrow}</Eyebrow>
+          <Eyebrow n={n}>{c.eyebrow}</Eyebrow>
           <span className="t-coord hidden text-mist md:block">
             <span className="text-gold">{items[active]?.n}</span> / {String(items.length).padStart(2, "0")}
           </span>
@@ -141,6 +173,14 @@ export function WhyGharoSection({ content: c }: { content: SectionContent }) {
               <div className="absolute inset-y-0 right-0 w-px bg-line" />
             </article>
           ))}
+          {c.ctaLabel && (
+            <div className="pad-x relative flex w-full shrink-0 flex-col justify-center gap-6 py-16 md:h-full md:w-[42vw] md:py-0 lg:w-[34vw]">
+              <p className="t-coord text-gold">{c.eyebrow}</p>
+              <MagneticButton href={c.ctaHref || "/why-gharo"} variant="outline" className="self-start">
+                {c.ctaLabel}
+              </MagneticButton>
+            </div>
+          )}
         </div>
       </section>
     </div>
@@ -148,15 +188,15 @@ export function WhyGharoSection({ content: c }: { content: SectionContent }) {
 }
 
 /* --------------------------- 05 Featured Properties ------------------------ */
-export function FeaturedSection({ content: c, properties }: { content: SectionContent; properties: Property[] }) {
+export function FeaturedSection({ content: c, properties, n = "05" }: { content: SectionContent; properties: Property[]; n?: string }) {
   const lines = useLines(c);
   const featured = (properties.filter((p) => p.featured).length ? properties.filter((p) => p.featured) : properties).slice(0, c.limit);
   const [a, b, d, e, ...rest] = featured;
   return (
-    <section className="pad-x py-section relative" data-chapter="05" data-chapter-title="Featured" aria-label={c.eyebrow || "Featured land"}>
+    <section className="pad-x py-section relative" data-chapter={n} data-chapter-title="Featured" aria-label={c.eyebrow || "Featured land"}>
       <div className="mb-12 flex flex-col justify-between gap-8 md:mb-16 md:flex-row md:items-end">
         <div>
-          <Eyebrow n="05">{c.eyebrow}</Eyebrow>
+          <Eyebrow n={n}>{c.eyebrow}</Eyebrow>
           <RevealText as="h2" className="t-section mt-6 md:mt-8" lines={lines} />
         </div>
         <div className="max-w-sm">
@@ -168,6 +208,17 @@ export function FeaturedSection({ content: c, properties }: { content: SectionCo
           )}
         </div>
       </div>
+      {featured.length === 0 && (
+        <Reveal>
+          <div className="border hairline px-6 py-14 text-center md:py-20" data-empty-inventory>
+            <p className="font-display text-2xl font-light md:text-3xl">New land opportunities coming soon.</p>
+            <p className="mx-auto mt-3 max-w-md text-sm text-mist">Tell us what you are looking for and we will let you know when suitable land becomes available.</p>
+            <MagneticButton href="/contact?type=land-purchase#enquiry" variant="outline" className="mt-8">
+              Share your requirements
+            </MagneticButton>
+          </div>
+        </Reveal>
+      )}
       <div className="grid grid-cols-12 gap-5 md:gap-8">
         {a && (
           <Reveal className="col-span-12 md:col-span-7">
@@ -200,13 +251,13 @@ export function FeaturedSection({ content: c, properties }: { content: SectionCo
 }
 
 /* ---------------------------- 06 Land cutting explorer --------------------------- */
-export function LandExplorerSection({ content: c, items }: { content: SectionContent; items: ExplorerItem[] }) {
+export function LandExplorerSection({ content: c, items, n = "06" }: { content: SectionContent; items: ExplorerItem[]; n?: string }) {
   const lines = useLines(c);
   return (
-    <section id="land-explorer" className="pad-x py-section relative" data-chapter="06" data-chapter-title="Land Explorer" aria-label={c.eyebrow || "Interactive land explorer"}>
+    <section id="land-explorer" className="pad-x py-section relative" data-chapter={n} data-chapter-title="Land Explorer" aria-label={c.eyebrow || "Interactive land explorer"}>
       <div className="mb-10 grid grid-cols-12 gap-6 md:mb-14">
         <div className="col-span-12 md:col-span-7">
-          <Eyebrow n="06">{c.eyebrow || "Interactive Land Explorer"}</Eyebrow>
+          <Eyebrow n={n}>{c.eyebrow || "Interactive Land Explorer"}</Eyebrow>
           <RevealText as="h2" className="t-section mt-6 md:mt-8" lines={lines} />
         </div>
         {c.description && (
@@ -221,13 +272,13 @@ export function LandExplorerSection({ content: c, items }: { content: SectionCon
 }
 
 /* -------------------------------- 07 Services ------------------------------ */
-export function ServicesSection({ content: c, services }: { content: SectionContent; services: Service[] }) {
+export function ServicesSection({ content: c, services, n = "07" }: { content: SectionContent; services: Service[]; n?: string }) {
   const [active, setActive] = useState(0);
   const lines = useLines(c);
   if (!services.length) return null;
   const cur = services[Math.min(active, services.length - 1)];
   return (
-    <section className="py-section relative overflow-hidden" data-chapter="07" data-chapter-title="Services" aria-label={c.eyebrow || "Services"}>
+    <section className="py-section relative overflow-hidden" data-chapter={n} data-chapter-title="Services" aria-label={c.eyebrow || "Services"}>
       <div className="absolute inset-0">
         <AnimatePresence mode="sync">
           <motion.div key={active} className="absolute inset-0" initial={{ opacity: 0, scale: 1.08 }} animate={{ opacity: 0.35, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 1.4, ease: [0.22, 1, 0.36, 1] }}>
@@ -238,8 +289,9 @@ export function ServicesSection({ content: c, services }: { content: SectionCont
       </div>
       <div className="pad-x relative grid grid-cols-12 gap-y-10">
         <div className="col-span-12 lg:col-span-4">
-          <Eyebrow n="07">{c.eyebrow}</Eyebrow>
+          <Eyebrow n={n}>{c.eyebrow}</Eyebrow>
           <RevealText as="h2" className="t-section mt-6 md:mt-8" lines={lines} />
+          {c.description && <p className="mt-6 max-w-sm text-sm text-bone/80">{c.description}</p>}
           <AnimatePresence mode="wait">
             <motion.p key={active} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.5 }} className="mt-8 max-w-sm text-mist md:mt-10">
               {cur.description}
@@ -255,7 +307,7 @@ export function ServicesSection({ content: c, services }: { content: SectionCont
           {services.map((s, i) => (
             <li key={s.slug} className="relative border-b hairline">
               <Link href={`/services#${s.slug}`} onMouseEnter={() => setActive(i)} onFocus={() => setActive(i)} className="group flex items-baseline gap-5 py-5 md:gap-6 md:py-8" data-cursor="link">
-                <span className={`t-coord transition-colors ${active === i ? "text-gold" : "text-mist"}`}>{s.number}</span>
+                <span className={`t-coord transition-colors ${active === i ? "text-gold" : "text-mist"}`}>{String(i + 1).padStart(2, "0")}</span>
                 <span className="flex-1">
                   <span className={`block font-display text-[clamp(1.35rem,3vw,3rem)] font-light leading-[1.08] tracking-[-0.03em] transition-[color,transform] duration-700 ease-[var(--ease-cine)] ${active === i ? "translate-x-2 text-bone md:translate-x-3" : "text-bone/45"}`}>
                     {s.title}
@@ -274,7 +326,7 @@ export function ServicesSection({ content: c, services }: { content: SectionCont
 }
 
 /* ------------------------------ 08 Philosophy ------------------------------ */
-export function PhilosophySection({ content: c }: { content: SectionContent }) {
+export function PhilosophySection({ content: c, n = "08" }: { content: SectionContent; n?: string }) {
   const ref = useRef<HTMLElement>(null);
   const bg = useRef<HTMLDivElement>(null);
   const lines = useLines(c);
@@ -286,19 +338,31 @@ export function PhilosophySection({ content: c }: { content: SectionContent }) {
     { scope: ref }
   );
   return (
-    <section ref={ref} className="relative flex min-h-[92svh] items-center overflow-hidden md:min-h-[110svh]" data-chapter="08" data-chapter-title="Philosophy" aria-label={c.eyebrow || "Philosophy"}>
+    <section ref={ref} className="relative flex min-h-[92svh] items-center overflow-hidden md:min-h-[110svh]" data-chapter={n} data-chapter-title="Philosophy" aria-label={c.eyebrow || "Philosophy"}>
       <div ref={bg} className="absolute inset-0 will-change-transform">
         {c.backgroundImage && <Image src={c.backgroundImage} alt="" fill sizes="100vw" className="object-cover" style={{ opacity: 1 - c.overlayOpacity * 0.6 }} />}
       </div>
       <div className="absolute inset-0 bg-gradient-to-b from-ink via-ink/30 to-ink" />
       <div className={`pad-x relative mx-auto max-w-6xl ${c.align === "center" ? "text-center" : c.align === "right" ? "text-right" : ""}`}>
-        <Eyebrow n="08" className={c.align === "center" ? "justify-center" : ""}>
+        <Eyebrow n={n} className={c.align === "center" ? "justify-center" : ""}>
           {c.eyebrow}
         </Eyebrow>
         <RevealText as="h2" className="t-hero mt-8 md:mt-10" lines={headlineLines(c).map((l, i) => (i >= c.mutedFrom ? <span key={i} className="italic text-gold/90">{l}</span> : l))} />
         {c.subheadline && (
           <Reveal className={`mt-8 max-w-xl md:mt-10 ${c.align === "center" ? "mx-auto" : ""}`}>
             <p className="t-sub text-bone/80">{c.subheadline}</p>
+          </Reveal>
+        )}
+        {c.description && (
+          <Reveal className={`mt-5 max-w-xl ${c.align === "center" ? "mx-auto" : ""}`} delay={0.05}>
+            <p className="text-mist">{c.description}</p>
+          </Reveal>
+        )}
+        {c.ctaLabel && (
+          <Reveal className={`mt-10 ${c.align === "center" ? "flex justify-center" : ""}`} delay={0.1}>
+            <MagneticButton href={c.ctaHref || "/investment-insights"} variant="outline">
+              {c.ctaLabel}
+            </MagneticButton>
           </Reveal>
         )}
         {lines.length === 0 && null}
@@ -345,7 +409,7 @@ export function FinalCTASection({ content: c, n = "09" }: { content: SectionCont
           </Eyebrow>
         )}
         <RevealText as="h2" className="t-hero mx-auto mt-8 md:mt-10" lines={lines} />
-        {c.subheadline && <p className="mx-auto mt-6 max-w-md text-mist">{c.subheadline}</p>}
+        {c.subheadline && <p className="mx-auto mt-6 max-w-xl text-mist">{c.subheadline}</p>}
         <Reveal className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row sm:gap-4 md:mt-12">
           {c.ctaLabel && (
             <MagneticButton href={c.ctaHref || "/contact"} size="lg">
@@ -358,6 +422,13 @@ export function FinalCTASection({ content: c, n = "09" }: { content: SectionCont
             </MagneticButton>
           )}
         </Reveal>
+        {c.cta3Label && (
+          <Reveal className="mt-8" delay={0.1}>
+            <Link href={c.cta3Href || "/contact?type=overseas-consultation#enquiry"} className="t-label text-mist underline-offset-8 transition-colors hover:text-gold hover:underline" data-cursor="link">
+              {c.cta3Label} →
+            </Link>
+          </Reveal>
+        )}
       </div>
     </section>
   );
@@ -365,18 +436,18 @@ export function FinalCTASection({ content: c, n = "09" }: { content: SectionCont
 
 /* --------------------------- Chapter indicator ----------------------------- */
 export function ChapterIndicator() {
-  const [ch, setCh] = useState({ n: "01", t: "The Arrival" });
+  const [ch, setCh] = useState({ n: "01", t: "The Arrival", hide: true });
   useGSAP(() => {
     const els = gsap.utils.toArray<HTMLElement>("[data-chapter]");
     const triggers = els.map((el) =>
-      ScrollTrigger.create({ trigger: el, start: "top 55%", end: "bottom 55%", onToggle: (s) => s.isActive && setCh({ n: el.dataset.chapter!, t: el.dataset.chapterTitle ?? "" }) })
+      ScrollTrigger.create({ trigger: el, start: "top 55%", end: "bottom 55%", onToggle: (s) => s.isActive && setCh({ n: el.dataset.chapter!, t: el.dataset.chapterTitle ?? "", hide: el.hasAttribute("data-chapter-hide") }) })
     );
     return () => triggers.forEach((t) => t.kill());
   });
   return (
     <div
       style={{ transform: "rotate(-90deg)", transformOrigin: "left center" }}
-      className={`pointer-events-none fixed left-6 top-[62%] z-50 hidden mix-blend-difference transition-opacity duration-700 xl:block ${ch.n === "01" || ch.n === "03" ? "opacity-0" : "opacity-100"}`}
+      className={`pointer-events-none fixed left-6 top-[62%] z-50 hidden mix-blend-difference transition-opacity duration-700 xl:block ${ch.hide ? "opacity-0" : "opacity-100"}`}
       aria-hidden
     >
       <AnimatePresence mode="wait">

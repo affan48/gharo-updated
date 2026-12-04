@@ -12,14 +12,16 @@ import { formatCoord } from "@/lib/geo";
 import { pageMetadata } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const [seo, s] = await Promise.all([getSeo("page", "map"), getSettings()]);
-  return pageMetadata({ title: defaultSeo.map.title, description: defaultSeo.map.description, path: "/map", seo, brand: s.brand.name });
+  const [seo, s] = await Promise.all([getSeo("page", "location-intelligence"), getSettings()]);
+  const d = defaultSeo["location-intelligence"];
+  return pageMetadata({ title: d.title, description: d.description, path: "/location-intelligence", seo, brand: s.brand.name });
 }
 
 const statusText = { existing: "Existing", "under-construction": "Under development", planned: "Planned" };
 
-export default async function MapPage() {
-  const [sections, all, locations] = await Promise.all([getPageSections("map"), getProperties(), getLocations()]);
+/** 04 — Location Intelligence (formerly /map; the page row keeps its permanent key "map"). */
+export default async function LocationIntelligencePage() {
+  const [sections, all, locations] = await Promise.all([getPageSections("location-intelligence"), getProperties(), getLocations()]);
   // Admin → property → Map & Location → "Show on the Location Intelligence map"
   const properties = (all as PropertyFull[]).filter((p) => p.map?.locationMap !== false);
   const slots = {

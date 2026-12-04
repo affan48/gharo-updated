@@ -1,7 +1,11 @@
+// rendered per request: always uses the runtime SITE_URL and current published content
+export const dynamic = "force-dynamic";
+
 import type { MetadataRoute } from "next";
 import { getProperties } from "@/lib/content";
 import { getSitemapData, listPublishedCustomPages } from "@/lib/content/pages";
 import { POLICY_DRAFT_DATE } from "@/lib/content/policies";
+import { SYSTEM_PAGES } from "@/lib/content/defaults";
 import { SITE_URL } from "@/lib/seo";
 
 /**
@@ -16,7 +20,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const date = (iso?: string | null) => (iso ? new Date(iso) : fallbackDate);
   const updated = new Map((data?.properties ?? []).map((p) => [p.slug, p]));
 
-  const system = ["", "about", "properties", "map", "rent", "services", "contact"]
+  // the seven primary pages plus the retained /rent route (redirected URLs are not listed)
+  const system = SYSTEM_PAGES.map((p) => p.slug as string)
     .filter((slug) => !noindex.has(`page:${slug}`))
     .map((slug, i) => {
       let last = date(data?.pages[slug]);

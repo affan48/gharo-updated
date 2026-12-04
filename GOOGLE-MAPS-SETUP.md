@@ -6,19 +6,19 @@ How the site uses Google Maps, which keys it needs, and how to restrict them. Al
 
 | Environment variable | API(s) | Used by |
 | --- | --- | --- |
-| `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` | **Maps JavaScript API** (2D maps, Advanced Markers, `maps3d` 3D maps) | Land cutting explorer, Properties/Rentals maps, property detail map, `/map` explorer, admin location picker & boundary editor |
-| `NEXT_PUBLIC_GOOGLE_MAPS_EMBED_API_KEY` | **Maps Embed API** | Contact page office map |
-| `NEXT_PUBLIC_GOOGLE_PLACES_API_KEY` | **Places API (New)** (web service: Autocomplete + Place Details) | Location search on `/map`, admin location pickers |
-| `NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID` *(optional)* | Map ID for vector maps / Advanced Markers | All 2D maps. If unset, Google's test ID `DEMO_MAP_ID` is used — create your own Map ID for production (Cloud Console → Google Maps Platform → Map management) |
+| `GOOGLE_MAPS_API_KEY` | **Maps JavaScript API** (2D maps, Advanced Markers, `maps3d` 3D maps) | Land cutting explorer, Properties/Rentals maps, property detail map, `/map` explorer, admin location picker & boundary editor |
+| `GOOGLE_MAPS_EMBED_API_KEY` | **Maps Embed API** | Contact page office map |
+| `GOOGLE_PLACES_API_KEY` | **Places API (New)** (web service: Autocomplete + Place Details) | Location search on `/map`, admin location pickers |
+| `GOOGLE_MAPS_MAP_ID` *(optional)* | Map ID for vector maps / Advanced Markers | All 2D maps. If unset, Google's test ID `DEMO_MAP_ID` is used — create your own Map ID for production (Cloud Console → Google Maps Platform → Map management) |
 
 ```env
-NEXT_PUBLIC_GOOGLE_MAPS_API_KEY="YOUR_MAPS_JS_KEY"
-NEXT_PUBLIC_GOOGLE_MAPS_EMBED_API_KEY="YOUR_EMBED_KEY"
-NEXT_PUBLIC_GOOGLE_PLACES_API_KEY="YOUR_PLACES_KEY"
-# NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID="YOUR_MAP_ID"
+GOOGLE_MAPS_API_KEY="YOUR_MAPS_JS_KEY"
+GOOGLE_MAPS_EMBED_API_KEY="YOUR_EMBED_KEY"
+GOOGLE_PLACES_API_KEY="YOUR_PLACES_KEY"
+# GOOGLE_MAPS_MAP_ID="YOUR_MAP_ID"
 ```
 
-These are **browser keys**: they are visible in page requests by design. Security comes from the restrictions below, not from secrecy. `NEXT_PUBLIC_*` values are compiled into the site — **set them before `npm run build`**, and rebuild after changing them.
+These are **browser keys**: they are visible in page requests by design. Security comes from the restrictions below, not from secrecy. They are read **at runtime** from the server environment (cPanel → Environment variables) and delivered to browsers by `/gp-config.js` — after adding or changing a key, **restart the app**; no rebuild is needed. The legacy `NEXT_PUBLIC_GOOGLE_*` names are still accepted.
 
 **Required APIs (enable in Cloud Console → APIs & Services → Library):** Maps JavaScript API, Maps Embed API, Places API (New). **Not used:** Routes/Directions API, Geocoding API, Distance Matrix, Map Tiles API — directions open the official Google Maps URL instead (no API call).
 
@@ -74,7 +74,7 @@ A billing account must be linked to the Cloud project (Google requires it even f
 | `RefererNotAllowedMapError` | Add the site origin to the key's website restrictions |
 | `ApiNotActivatedMapError` | Enable the Maps JavaScript API in the project |
 | `ApiTargetBlockedMapError` | Add the API to the key's API restrictions |
-| `InvalidKeyMapError` | Wrong/deleted key in the environment — fix and rebuild |
+| `InvalidKeyMapError` | Wrong/deleted key in the environment — fix it and restart the app |
 | `BillingNotEnabledMapError` | Link a billing account to the project |
 | Places `PERMISSION_DENIED` | Places key lacks Places API (New) in its API restrictions, or the origin is not allowed |
 | Places `Invalid circle.radius` | Location bias radius must be ≤ 50,000 m (the site clamps it) |

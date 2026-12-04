@@ -1,275 +1,182 @@
-# cPanel deployment guide: gharoproperties.pk
+# cPanel deployment guide — gharoproperties.pk
 
-This guide deploys Gharo Properties on cPanel (v138) using **Setup Node.js App** (Phusion Passenger / CloudLinux Node.js Selector) and **MySQL/MariaDB**. You can do every step in the cPanel web interface. Steps marked **[Terminal]** have a cPanel-only route and a faster Terminal route. Steps marked **[Host]** may need your hosting provider if the cPanel route is blocked on your plan.
+Deploys Gharo Properties on the existing cPanel account (Setup Node.js App / Phusion Passenger on CloudLinux, MariaDB/MySQL, 1 GB RAM, 2.3 GB disk). **Every step can be done in the cPanel web interface — no SSH or Terminal required.** Steps that may need help are marked **[Host]**.
 
-> **Status:** prepared and verified locally, **not deployed**. Nothing in this guide changes your domain, DNS, email accounts or SSL certificate. The site is served from the same server and domain as today.
+> Status: prepared and verified locally, **not deployed**. Nothing here changes your domain, DNS, email accounts or SSL certificate.
 
-**Package:** `gharo-properties-cpanel-final.zip` (plus a `.sha256` file).
-- It's a source package: dependencies are installed and the site is built **on the server**, so the right Linux binaries are used.
-- Extracting it gives the application root directly (`package.json`, `server.js`, `src/`, `public/`, `prisma/`, `database/` …). There's no extra wrapper folder.
+## The package: prebuilt — no build on the server
+
+`gharo-properties-cpanel-final.zip` (+ `.sha256`) is a **prebuilt runtime package**:
+- It contains the compiled website (`.next`, built with Webpack for `https://gharoproperties.pk`), the pre-generated database client (`src/generated`), the source code, `server.js`, the SQL files and the guides. Extract it and the application root is the top level (`package.json`, `server.js`, `.next/`, …).
+- **No `npm run build` is needed on the server.** The build needs ≈ 1–1.3 GB of RAM, which a 1 GB account cannot provide reliably; it was done before packaging.
+- The server only installs the runtime dependencies (`Run NPM Install`, production mode). npm downloads the **Linux** builds of the native packages (image processing, etc.) — no Windows binaries are shipped.
+- Google keys, the site URL, database and email settings are all read **when the app starts** from the cPanel environment variables — changing one needs a **Restart**, never a rebuild.
 
 ## Requirements
 
 | Item | Value |
 | --- | --- |
-| Node.js | **22.x** recommended (allowed: 20.19+, 22.12+ or 24+). Node 18 and versions below 20.19 will **not** work |
+| Node.js | **22.x** recommended (supported: 20.19+, 22.12+, 24+). Not Node 18 |
 | Database | MariaDB 10.6+ or MySQL 8.0+ |
-| Disk | ≈ 1.4 GB right after building, **≈ 1.0 GB** after deleting the build cache: app 6 MB + dependencies ≈ 970 MB + build ≈ 435 MB (of which ≈ 418 MB is deletable cache) + media. See [§ Storage](#storage-and-memory) |
-| Memory | `npm run build` peaked at **≈ 1.0–1.3 GB RAM** in testing (2–5 minutes); allow a **1.5 GB** process memory limit. Running the site needs ~250–400 MB |
-| SSL | Your existing certificate (AutoSSL / Let's Encrypt). The site must run on **HTTPS** |
-| cPanel tools | MySQL Databases, phpMyAdmin, File Manager, Setup Node.js App; Terminal optional |
+| Memory | Running site measured ≈ 100 MB idle, ≈ 370 MB peak under load (see the hosting report). No build runs on the server |
+| Disk | ≈ 1.0 GB installed (see [Storage](#storage-and-memory)) |
+| SSL | Your existing certificate (HTTPS required) |
 
-Throughout this guide, `cpaneluser` is a placeholder for your cPanel username.
+`cpaneluser` below stands for your cPanel username.
 
 ---
 
-## 1. Back up the existing website files
+## A. Fresh installation (new website)
 
-1. cPanel → **File Manager** → `public_html`:
-   - select all → **Compress** → ZIP → download the archive;
-   - also download `public_html/.htaccess` on its own (Passenger will add lines to it).
-2. If a database already exists for the current site: phpMyAdmin → select it → **Export** → *Quick* → SQL → download.
-3. Optionally, cPanel → **Backup** → *Download a Full Account Backup* (includes email and settings).
+### 1. Back up existing website files and database
+1. **File Manager** → `public_html` → select all → **Compress** (ZIP) → download. Download `public_html/.htaccess` separately.
+2. If a database exists for the current site: **phpMyAdmin** → select it → **Export** → *Quick* → SQL → download.
+3. Optional: **Backup** → *Download a Full Account Backup*.
 
-Keep these until the new site has been live and checked for a few days.
+### 2. Preserve the existing domain
+Nothing to change. The Node.js app is attached to `gharoproperties.pk` in step 13; DNS stays as it is.
 
-## 2. Create the MySQL database
+### 3. Preserve the existing SSL configuration
+Nothing to change. Passenger serves the app through the existing web server and certificate (AutoSSL / Let's Encrypt).
 
-cPanel → **MySQL Databases** → *Create New Database*: enter `gharo`. cPanel names it `cpaneluser_gharo`.
+### 4. Preserve existing email accounts
+Nothing to change. Email uses separate mail services; this deployment never touches *Email Accounts* or MX records.
 
-## 3. Create the database user
+### 5. Create a MySQL database
+**MySQL Databases** → *Create New Database* → `gharo` (cPanel names it `cpaneluser_gharo`).
 
-Same page → *MySQL Users → Add New User*:
-- username `app` (becomes `cpaneluser_app`);
-- use **Password Generator** for a long password and save it in your password manager.
+### 6. Create a database user
+*MySQL Users → Add New User* → `app` (becomes `cpaneluser_app`), long password from the **Password Generator** (save it).
 
-## 4. Assign database permissions
+### 7. Assign database permissions
+*Add User To Database* → `cpaneluser_app` → `cpaneluser_gharo` → **ALL PRIVILEGES** → *Make Changes*.
 
-Same page → *Add User To Database*: `cpaneluser_app` → `cpaneluser_gharo` → **ALL PRIVILEGES** → *Make Changes*.
+### 8. Import the latest SQL file
+**phpMyAdmin** → click `cpaneluser_gharo` (it must be **empty**) → **Import** → `database/gharo-properties.sql` (from the extracted ZIP on your computer) → **Import**.
+Result: 39 tables; `_prisma_migrations` with 5 rows. It contains the seven pages, all content, the Overseas and Documentation sections, the official five services, contact details (Karachi office, admin@gharoproperties.pk), roles and permissions, policy pages, map content including CPEC — and **no users, passwords or listings**. `database/optional/demo-listings.sql` is for staging only — **do not import it on the live site**.
 
-## 5. Import the SQL file through phpMyAdmin
+### 9. Upload the final deployment ZIP
+**File Manager** → home directory (`/home/cpaneluser`, **not** `public_html`) → **+ Folder** `gharo-app` → open it → **Upload** `gharo-properties-cpanel-final.zip`. (Optional: compare its SHA-256 with the `.sha256` file — Windows: `certutil -hashfile gharo-properties-cpanel-final.zip SHA256`.)
 
-1. Extract the ZIP on your computer.
-2. cPanel → **phpMyAdmin** → click `cpaneluser_gharo` in the left list. It must be **empty**.
-3. **Import** → *Choose file* → `database/gharo-properties.sql` (≈ 200 KB) → **Import**. The import completes in seconds.
-4. Check the result: the left list shows **39 tables**, including `_prisma_migrations` with 4 rows.
+### 10. Extract the package
+Right-click the ZIP → **Extract** → `/home/cpaneluser/gharo-app`. Check that `gharo-app/package.json`, `gharo-app/server.js` and the folder `gharo-app/.next` exist (enable *Show Hidden Files* in File Manager settings to see `.next`). Delete the ZIP. There must be **no** `node_modules` folder in `gharo-app`.
 
-| Included | Not included |
-| --- | --- |
-| Full structure, indexes and foreign keys; the migration history | Users and passwords (you create the administrator in step 16) |
-| Roles and permissions | Demonstration listings: they live in `database/optional/demo-listings.sql`, which is for staging only. **Do not import it on the live site** |
-| Global settings, map settings, Land Explorer and regional-map settings | |
-| Pages and sections, services, navigation, SEO, the 4 policy pages | |
-| 24 map locations, verified routes and zones, the 9 connectivity chapters (including CPEC chapter 09) | |
-| The API-health table | |
+### 11. Configure the Node.js application
+**Setup Node.js App** → **Create Application** (steps 12–14 on this screen).
 
-- The site starts with **no listings**. The Land Explorer shows "New land opportunities coming soon" until you add properties in the admin.
-- **Upgrading an existing installation instead?** Don't import the full file. Back up, then import only the files in `database/upgrades/` that are not yet listed in `_prisma_migrations` (`SELECT migration_name FROM _prisma_migrations;`), in date order. Each upgrade is additive and keeps existing content.
+### 12. Select a compatible Node.js version
+**22.x**. If only versions below 20.19 are offered, ask the host to enable Node.js 22 **[Host]**.
 
-## 6. Upload and extract the deployment ZIP
+### 13. Set the application root
+*Application mode* **Production** · *Application root* `gharo-app` · *Application URL* `gharoproperties.pk` (empty path).
 
-1. **File Manager** → your home directory (`/home/cpaneluser`, **not** `public_html`) → **+ Folder** → `gharo-app`.
-2. Open `gharo-app` → **Upload** → `gharo-properties-cpanel-final.zip`.
-3. Optional: check the SHA-256 against the `.sha256` file before uploading (Windows: `certutil -hashfile gharo-properties-cpanel-final.zip SHA256`).
-4. Right-click the ZIP → **Extract** → into `/home/cpaneluser/gharo-app`.
-5. Confirm that `/home/cpaneluser/gharo-app/package.json` and `server.js` exist, then delete the ZIP to save space.
-6. There must be **no `node_modules` folder** in `gharo-app`. CloudLinux creates it as a link to the Node.js environment.
+### 14. Set the startup file
+*Application startup file* `server.js` → **Create**. (An error page until step 16 is expected.)
 
-## 7. Configure the cPanel Node.js application
-
-cPanel → **Setup Node.js App** → **Create Application**. Fill in steps 8–10 on this screen.
-
-## 8. Select the compatible Node.js version
-
-Choose **22.x** (the highest 22 release offered). If 22 is not offered, use 20.x **only if it is 20.19 or newer**, or 24.x. If only older versions are listed, ask your host to enable Node.js 22 **[Host]**.
-
-## 9. Set the application root
-
-| Field | Value |
-| --- | --- |
-| Application mode | **Production** |
-| Application root | `gharo-app` |
-| Application URL | `gharoproperties.pk` (leave the path empty) |
-
-Passenger adds its lines to `public_html/.htaccess`. Your other `public_html` files, email, DNS and SSL are untouched.
-
-## 10. Configure the startup file
-
-**Application startup file:** `server.js`. Click **Create**. The app may show an error page until the build (step 14) is done. That's expected.
-
-## 11. Set the production environment variables
-
-On the app page → **Environment variables** → *Add Variable* for each row. Values are placeholders; full notes are in `.env.example`.
+### 15. Configure production environment variables
+App page → **Environment variables** → add each row (placeholders shown; details in `.env.example`) → **Save**:
 
 | Name | Value |
 | --- | --- |
 | `DATABASE_URL` | `mysql://cpaneluser_app:URL_ENCODED_PASSWORD@localhost:3306/cpaneluser_gharo` |
-| `AUTH_SECRET` | 32+ random characters (see below) |
-| `NEXT_PUBLIC_SITE_URL` | `https://gharoproperties.pk` |
+| `AUTH_SECRET` | 32+ random characters (e.g. from random.org/strings, length 40) |
+| `SITE_URL` | `https://gharoproperties.pk` |
 | `UPLOAD_DIR` | `/home/cpaneluser/gharo-uploads` |
-| `DB_CONNECTION_LIMIT` | `5` (use `3` if the host limits connections) |
-| `MAX_IMAGE_UPLOAD_MB` / `MAX_VIDEO_UPLOAD_MB` | `10` / `100` |
-| `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` | Maps JavaScript API browser key (2D/3D maps) |
-| `NEXT_PUBLIC_GOOGLE_MAPS_EMBED_API_KEY` | Maps Embed API key (Contact map) |
-| `NEXT_PUBLIC_GOOGLE_PLACES_API_KEY` | Places API (New) key (admin location search) |
-| `NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID` | optional production Map ID |
-| `SMTP_HOST` `SMTP_PORT` `SMTP_SECURE` `SMTP_USER` `SMTP_PASS` `SMTP_FROM` `ENQUIRY_TO_EMAIL` | optional, e.g. `mail.gharoproperties.pk`, `465`, `true`, the mailbox, its password, `Gharo Properties <no-reply@gharoproperties.pk>`, the address that receives enquiries |
+| `DB_CONNECTION_LIMIT` | `3` |
+| `GOOGLE_MAPS_API_KEY` / `GOOGLE_MAPS_EMBED_API_KEY` / `GOOGLE_PLACES_API_KEY` | new, domain-restricted browser keys (step 21) — optional |
+| `GOOGLE_MAPS_MAP_ID` | optional production Map ID |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `ENQUIRY_TO_EMAIL` | optional — enquiry email notifications |
 
-- **Don't set `PORT`.** Passenger sets `NODE_ENV=production` from *Application mode* and provides the port.
-- **Password encoding:** URL-encode special characters in the database password: `@`→`%40` `:`→`%3A` `/`→`%2F` `#`→`%23` `?`→`%3F` `%`→`%25`.
-- **AUTH_SECRET:** generate a random value at <https://www.random.org/strings/> (length 40, alphanumeric), or with `openssl rand -base64 32` in Terminal. Changing it later signs everyone out.
-- **`NEXT_PUBLIC_*` are compiled in at build time.** They must be saved **before** step 14. If you change one later, run the build again and restart.
-- Click **Save**.
+Do **not** set `PORT` (Passenger provides it). URL-encode special characters in the DB password (`@`→`%40`, `:`→`%3A`, `/`→`%2F`, `#`→`%23`, `?`→`%3F`, `%`→`%25`). All values are read at start-up — after any change click **Restart**.
 
-Without Google keys, or whenever Google is unavailable, the site uses the open-data maps automatically.
+### 16. Install required dependencies
+App page → **Run NPM Install** (production mode installs runtime packages only — ≈ 3–8 min, ≈ 0.94 GB). The `postinstall` step copies the map worker and reports *"using the pre-generated Prisma client"*. If the button times out, click it again (npm resumes); if it keeps failing, ask the host to run `npm install --omit=dev` in `gharo-app` **[Host]**.
 
-## 12. Install dependencies
+### 17. Generate the Prisma client
+**Not needed** — the package ships the generated client in `src/generated`.
 
-App page → **Run NPM Install**. This takes 2–6 minutes and installs Linux builds of all packages. Its `postinstall` step also runs step 13 automatically.
+### 18. Build the application
+**Not needed** — the package is prebuilt. (Only if you later change the source code: install with dev dependencies and run `npm run build` on a machine with ≥ 2 GB RAM, then upload the new `.next` folder.)
 
-- **[Terminal] route:** copy the "Enter to the virtual environment" command from the top of the app page, run it, then run `npm install`.
-- **If the button reports a timeout:** wait 5 minutes and click it again; npm resumes. If it keeps failing, use the Terminal route or ask your host to run `npm install` in `gharo-app` **[Host]**.
+### 19. Configure persistent media storage
+**File Manager** → home → **+ Folder** `gharo-uploads` (permissions 755), matching `UPLOAD_DIR`. It is outside `gharo-app` and `public_html`, so uploads survive redeployments and private documents are never publicly listed.
 
-All build tools are normal dependencies, so a production-mode install is enough.
+### 20. Create the production administrator
+No default admin exists. Add **temporary** variables `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PASSWORD` (≥ 12 characters) → **Save** → **Run JS script** → `admin:create` (shows *"✓ … created as a Super Admin"*) → **delete all three variables** → **Save** → **Restart**.
 
-## 13. Generate the Prisma client
+### 21. Configure Google Maps domain restrictions
+Google Cloud Console → *APIs & Services → Credentials* → for each browser key:
+- **Website restrictions:** `https://gharoproperties.pk/*` and `https://www.gharoproperties.pk/*` (remove `localhost` entries).
+- **API restrictions:** Maps key → *Maps JavaScript API*; Embed key → *Maps Embed API*; Places key → *Places API (New)*.
+- **Create new keys** — the development keys were shared during testing. Enter them in step 15 and **Restart** (no rebuild).
+- Quotas and billing are managed only in Google Cloud; this guide never changes them. Without keys, or when Google is unavailable, the site uses the open-data MapLibre maps automatically.
 
-This runs automatically at the end of step 12. To run it again: app page → **Run JS script** → `db:generate`, or **[Terminal]** `npx prisma generate`.
+### 22. Start and restart the application
+App page → **Start App** (or **Restart**). Logs: `gharo-app/stderr.log` (File Manager).
 
-Prisma 7 uses a pure-JavaScript MariaDB driver: no native database engine is downloaded, so there are no Linux binary issues.
+### 23. Verify HTTPS
+**SSL/TLS Status** → `gharoproperties.pk` and `www.` valid (else **Run AutoSSL**). `http://gharoproperties.pk` must end on `https://` (else **Domains → Force HTTPS Redirect**).
 
-**Only if you skipped the SQL import in step 5:** run the script `db:deploy` to create the tables, and `db:seed` to load the default content.
+### 24. Verify the public website
+- The seven pages load: `/`, `/why-gharo`, `/properties`, `/location-intelligence`, `/investment-insights`, `/services`, `/contact`; `/about` and `/map` redirect to Why Gharo? / Location Intelligence.
+- Homepage: cinematic hero, Regional Connectivity map chapters 01–09 (09 = CPEC), Documentation section, Selected Opportunities (“New land opportunities coming soon” until listings exist), Interactive Land Explorer, services, Overseas section, footer with *Established 2003*.
+- Footer policy links; `/sitemap.xml` lists `https://gharoproperties.pk/…`; `/robots.txt` disallows `/admin`.
 
-## 14. Build the application
+### 25. Verify the admin panel
+`https://gharoproperties.pk/admin` → sign in → Dashboard, Sections Manager (Home → Overseas Pakistanis / Documentation & transfer assistance), Services, Global Settings, Maps → Regional Connectivity / Land Explorer / API Health & Usage.
 
-App page → **Run JS script** → `build`, or **[Terminal]** `npm run build`.
+### 26. Test property uploads
+**Listings → Properties → Add**: title, coordinates (paste a Google Maps link or click the map), featured image → **Publish**. Check it on `/properties`, its page and the Land Explorer. **Restart** the app → the image still loads from `/media/…`.
 
-- It takes 2–8 minutes, and success ends with a list of routes. It uses Webpack on purpose: Turbopack cannot build with cPanel's symlinked `node_modules`.
-- **Before building**, confirm `NEXT_PUBLIC_SITE_URL` and the Google keys are saved (step 11).
-- **If the build is killed or runs out of memory** (messages like `Killed`, `JavaScript heap out of memory`, or the dialog closing):
-  1. Add the variable `NODE_OPTIONS` = `--max-old-space-size=1536` and run the build again.
-  2. If it still fails, your plan's memory limit is too low for building. Ask your host to raise the memory limit (LVE) temporarily or run `npm run build` for you **[Host]**.
-  3. Alternatively, build on any Linux machine with Node 22 and the **same** `NEXT_PUBLIC_*` values, then upload only the resulting `.next` folder.
+### 27. Test overseas enquiries
+`/contact?type=overseas-consultation` → fill name, email, international phone, country, purpose → submit → *Enquiry received*. **Admin → Enquiries** → tick *Overseas only* → it is listed with country and purpose. Delete the test enquiry afterwards.
 
-  Never upload a `node_modules` folder from Windows.
+### 28. Verify database persistence
+Edit a homepage section (Sections Manager → save draft → **Publish**), **Restart** the app, reload the homepage — the change remains.
 
-## 15. Configure persistent media storage
+### 29. Monitor memory and disk usage
+cPanel → **Resource Usage** (memory, entry processes, I/O) and **Disk Usage**. Expected: ≈ 1.0 GB used by the app (+ media). Delete old ZIPs; keep backups off the account; prune `stderr.log` if it grows.
 
-1. **File Manager** → home directory → **+ Folder** → `gharo-uploads`, giving `/home/cpaneluser/gharo-uploads`. Permissions: `755`.
-2. This must match `UPLOAD_DIR` from step 11. The app creates its sub-folders (images, variants, private documents).
-3. It is **outside** `gharo-app` and `public_html`, so uploads survive redeployments and are never publicly listable.
-4. Images are served by the app at `/media/…`. Private survey/title documents are only downloadable by signed-in staff.
-5. Include `gharo-uploads` in your backups.
-
-## 16. Create the production administrator
-
-There is no default administrator and no default password.
-
-**Without Terminal (cPanel route):**
-1. Add three **temporary** environment variables:
-   - `ADMIN_EMAIL`, e.g. `you@gharoproperties.pk`;
-   - `ADMIN_NAME`;
-   - `ADMIN_PASSWORD`: at least 12 characters, unique.
-
-   Click **Save**.
-2. **Run JS script** → `admin:create`. You should see "✓ you@… is created as a Super Admin."
-3. **Delete all three variables immediately**, **Save**, then **Restart** (step 18).
-
-**[Terminal] route:** in the virtual environment run `npm run admin:create`. It prompts for email, name and a hidden password.
-
-Then sign in at `https://gharoproperties.pk/admin`. Create other staff accounts in **Admin → Users & Roles**.
-
-## 17. Update Google Maps API domain restrictions
-
-In Google Cloud Console → **APIs & Services → Credentials**, edit each browser key:
-
-1. **Application restrictions → Websites:** add `https://gharoproperties.pk/*` and `https://www.gharoproperties.pk/*`. Remove `localhost` entries from production keys.
-2. **API restrictions:**
-   - the Maps key → *Maps JavaScript API*;
-   - the Embed key → *Maps Embed API*;
-   - the Places key → *Places API (New)*.
-3. **Rotate the keys used during development**, because they were shared during testing. Put the new values in step 11, then rebuild (step 14).
-4. Quotas and budget alerts are managed only in Google Cloud. This site never changes them.
-
-Details: [GOOGLE-MAPS-SETUP.md](GOOGLE-MAPS-SETUP.md). If Google rejects a request, the site switches once to the open-data map, retries only after a cooldown, and reports the cause in **Admin → Maps → API Health & Usage**.
-
-## 18. Start and restart the application
-
-- App page → **Start App**, or **Restart** after any variable change or rebuild.
-- **[Terminal] alternative:** `touch /home/cpaneluser/gharo-app/tmp/restart.txt`.
-- **Logs:** `stderr.log` in `gharo-app` (File Manager). Check it first if you see a 503 or error page.
-
-## 19. Verify SSL and HTTPS
-
-1. cPanel → **SSL/TLS Status**: `gharoproperties.pk` and `www.gharoproperties.pk` should show a valid certificate. If not, click **Run AutoSSL**.
-2. Open `http://gharoproperties.pk`: it should end on `https://`. If it doesn't, cPanel → **Domains** → turn on **Force HTTPS Redirect**.
-3. The site sends HSTS once `NEXT_PUBLIC_SITE_URL` is `https://…`. Admin session cookies are `Secure`, so the admin works only on HTTPS.
-
-## 20. Test the live website and admin panel
-
-- [ ] Homepage loads over HTTPS. The hero 3D landscape and the scroll-driven **Regional Connectivity** map animate through chapters 01–09 (09 = CPEC & Industrial Connectivity).
-- [ ] **Interactive Land Explorer** (section 06): shows "New land opportunities coming soon" until properties are added; after adding one, its marker, filters and panel appear.
-- [ ] Pages load: `/about`, `/properties`, `/map`, `/rent`, `/services`, `/contact`, and the 4 policy pages in the footer.
-- [ ] `/sitemap.xml` lists `https://gharoproperties.pk/…`; `/robots.txt` disallows `/admin` and `/api/`.
-- [ ] `/admin` → login → dashboard. Check **Maps → Regional Connectivity**, **Land Explorer**, **API Health & Usage** and **General Map Settings**.
-- [ ] **Listings → Properties → Add**:
-  - set coordinates (paste a Google Maps link or click the map) and upload a featured image;
-  - publish → it appears on `/properties`, its detail page and the Land Explorer.
-- [ ] Media persistence: **Restart** the app, and the uploaded image still loads from `/media/…`.
-- [ ] Submit a test enquiry on `/contact`. It appears in **Admin → Enquiries** (and by email if SMTP is set). Then delete it.
-- [ ] Google Maps (if keys are set): the explorer shows Google 3D imagery, and **API Health & Usage** shows Google 2D/3D as *Available*, with no `RefererNotAllowedMapError` in the browser console.
-- [ ] `/api/admin/media` returns 401 when signed out.
-
-## 21. Roll back if the deployment fails
-
-1. App page → **Stop App** → **Destroy** (the trash icon) for the `gharo-app` application. This removes Passenger's lines from `public_html/.htaccess`.
-2. **File Manager:** restore `public_html/.htaccess` and, if anything changed, the files from your step 1 backup (*Upload* → *Extract*).
-3. **Database:**
-   - the new site used its own new database, so the old site's database is untouched;
-   - to retry later, empty `cpaneluser_gharo` (phpMyAdmin → *Drop all tables*) and repeat from step 5.
-4. Optionally delete `/home/cpaneluser/gharo-app`. Keep `gharo-uploads` if it holds media you want.
-
-DNS, email and SSL were never changed, so nothing else needs restoring.
+### 30. Roll back if deployment fails
+1. **Setup Node.js App** → stop and **destroy** the app (removes Passenger's lines from `public_html/.htaccess`).
+2. Restore `public_html/.htaccess` (and files, if changed) from step 1.
+3. The new site used its own new database — the old site's database is untouched. To retry, empty `cpaneluser_gharo` (phpMyAdmin → *Drop all tables*) and repeat from step 8.
+DNS, email and SSL were never changed.
 
 ---
 
-## Storage and memory
+## B. Updating an existing installation (site already running)
 
-Estimates for a hosting account with **2.3 GB** total storage:
+**Never import `database/gharo-properties.sql` over an existing database** — it is for empty databases only.
+
+1. Back up: phpMyAdmin → **Export** the database; download `gharo-uploads`.
+2. phpMyAdmin → run `SELECT migration_name FROM _prisma_migrations;` — note which migrations exist.
+3. Import, **oldest first**, every file in `database/upgrades/` whose name is **not** in that list. Only the newest file (`20261204120000_final_content.sql`) contains content: it adds the new pages/sections, the enquiry and service fields, and applies the **guarded content upgrade** — each text is updated only while it still equals the previous release's default, so anything an administrator edited is kept. Placeholder contact values are replaced by the confirmed details or left empty.
+4. Stop the app → upload the new ZIP to `gharo-app` → **Extract** (overwrite). Your environment variables and `gharo-uploads` are kept.
+5. **Run NPM Install** → **Restart**.
+6. Check the site (step 24) and the admin (step 25).
+
+*Preview of the content changes before applying* (needs Terminal **[Host]**, optional): `npm run content:upgrade` lists every change it would make and every value it would skip because it was edited — nothing is written; `npm run content:upgrade -- --apply` applies.
+
+## Storage and memory
 
 | Part | Size |
 | --- | --- |
-| Extracted application (`gharo-app`) | ≈ 6 MB (ZIP 3.5 MB) |
-| Dependencies (`~/nodevenv/gharo-app/…/node_modules`) | ≈ 970 MB (measured: production-mode install) |
-| Build output (`.next`) | ≈ 435 MB after building, of which ≈ 418 MB is `.next/cache`: delete that folder after a successful build, leaving ≈ 17 MB |
-| Database | < 5 MB initially |
-| Media (`gharo-uploads`) | grows: ~1–3 MB per uploaded photo, including resized variants; videos up to 100 MB each |
-| **Total at launch** | **≈ 1.4 GB** right after the build; **≈ 1.0 GB** after deleting `.next/cache` (≈ 43 % of 2.3 GB), leaving ≈ 1.3 GB for media, email and backups |
+| ZIP / extracted package | ≈ 8 MB / 28 MB |
+| Runtime dependencies (production install) | ≈ 0.94 GB (measured on Windows; Linux builds are similar) |
+| Media | grows ≈ 1–3 MB per photo (WebP master + resized variants) |
+| npm download cache during install | up to ≈ 0.3 GB temporarily in `~/.npm` — ask the host to clear it if disk runs short **[Host]** |
 
-**Recommendations:**
-- Delete the uploaded ZIP after extracting.
-- Delete `.next/cache` after a successful build.
-- Keep cPanel backups **off** the account, by downloading them.
-- Prefer images over videos.
-- Watch **Disk Usage** in cPanel.
-- The build needs ≈ 1.0–1.3 GB of RAM for a few minutes (see step 14 if it is stopped).
-
-## Updating to a new release later
-
-1. Back up the database (phpMyAdmin → Export) and `gharo-uploads`.
-2. Upload and extract the new ZIP **over** `gharo-app`. The environment variables and `gharo-uploads` are kept.
-3. **Run NPM Install** → import any new `database/upgrades/*.sql` that is not yet applied (or **Run JS script** → `db:deploy`) → **Run JS script** → `build` → **Restart**.
+Running memory measured locally ≈ 100 MB idle and ≈ 370 MB peak for the Node process. The account's 1 GB covers the site; the build is never run on the server.
 
 ## Troubleshooting
 
 | Symptom | Fix |
 | --- | --- |
-| 503 / "We're sorry, but something went wrong" | Read `gharo-app/stderr.log`. Usually the build (step 14) hasn't run, or a variable is missing |
-| "node_modules folder exists in the application root" | Delete `gharo-app/node_modules` and run **Run NPM Install** again |
-| Build: `Killed` / heap out of memory | Step 14: `NODE_OPTIONS=--max-old-space-size=1536`, or have the host build |
-| "AUTH_SECRET must be set…" | Add a 32+ character `AUTH_SECRET`, then restart |
-| Login fails with a server error | The database password isn't URL-encoded in `DATABASE_URL` |
-| `Too many connections` | Set `DB_CONNECTION_LIMIT` to `3` and restart |
-| Sitemap or links show the wrong domain | `NEXT_PUBLIC_SITE_URL` was wrong at build time: fix it, rebuild, restart |
-| Uploads fail | `gharo-uploads` is missing or not writable, or `UPLOAD_DIR` doesn't match its path |
-| Maps show "Open-data map shown (Google Maps unavailable)" | See **Admin → Maps → API Health & Usage** for the reason (key restriction, quota…). Fix it in Google Cloud, then click *Retry Google now* |
+| 503 / "something went wrong" | Read `gharo-app/stderr.log`; usually a missing variable (step 15) or dependencies not installed (step 16) |
+| "node_modules folder exists in the application root" | Delete `gharo-app/node_modules` → **Run NPM Install** |
+| "AUTH_SECRET must be set…" | Add a 32+ character `AUTH_SECRET` → Restart |
+| Login fails with a server error | DB password not URL-encoded in `DATABASE_URL` |
+| `Too many connections` | `DB_CONNECTION_LIMIT=3` → Restart |
+| Maps show "Open-data map shown" | **Admin → Maps → API Health & Usage** shows the reason (key restriction, quota…); fix in Google Cloud → *Retry Google now* |
+| Contact page shows the address but no map pin | Expected until *Office coordinates are confirmed* is switched on in Global Settings |

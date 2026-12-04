@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { AutoForm, Badge, Button, type FieldSpec } from "./ui";
 import { saveMapSettings } from "@/app/admin/actions/content";
-import { googleFailure, googleStatus, loadGoogle, PLACES_KEY } from "@/lib/google/maps";
+import { googleFailure, googleStatus, loadGoogle, placesKey } from "@/lib/google/maps";
 
 const MODE = (withInherit: boolean, with3d: boolean) => [
   ...(withInherit ? [{ value: "inherit", label: "Use the global default" }] : []),
@@ -60,9 +60,9 @@ export function GoogleStatusPanel({ configured }: { configured: { maps: boolean;
     const out: { maps?: string; places?: string } = {};
     const lib = await loadGoogle("maps");
     out.maps = lib && googleStatus() === "ready" ? "Loaded successfully from this domain" : `Not available — ${googleFailure() || "not configured"}`;
-    if (PLACES_KEY) {
+    if (placesKey()) {
       try {
-        const r = await fetch("https://places.googleapis.com/v1/places:autocomplete", { method: "POST", headers: { "Content-Type": "application/json", "X-Goog-Api-Key": PLACES_KEY, "X-Goog-FieldMask": "suggestions.placePrediction.placeId" }, body: JSON.stringify({ input: "Gharo", sessionToken: crypto.randomUUID(), regionCode: "pk" }) });
+        const r = await fetch("https://places.googleapis.com/v1/places:autocomplete", { method: "POST", headers: { "Content-Type": "application/json", "X-Goog-Api-Key": placesKey(), "X-Goog-FieldMask": "suggestions.placePrediction.placeId" }, body: JSON.stringify({ input: "Gharo", sessionToken: crypto.randomUUID(), regionCode: "pk" }) });
         const j = await r.json();
         out.places = r.ok ? `Working (${j.suggestions?.length ?? 0} suggestions)` : `Error ${r.status}: ${j.error?.status ?? "request rejected"}`;
       } catch {
@@ -84,10 +84,10 @@ export function GoogleStatusPanel({ configured }: { configured: { maps: boolean;
   return (
     <div>
       <ul className="divide-y divide-slate-100 text-sm">
-        {row("Maps JavaScript API key", configured.maps, "NEXT_PUBLIC_GOOGLE_MAPS_API_KEY — 2D/3D maps, markers, boundary editor")}
-        {row("Maps Embed API key", configured.embed, "NEXT_PUBLIC_GOOGLE_MAPS_EMBED_API_KEY — Contact page map")}
-        {row("Places API (New) key", configured.places, "NEXT_PUBLIC_GOOGLE_PLACES_API_KEY — location search (map page, admin pickers)")}
-        {row("Map ID (production)", configured.mapId, "NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID — optional; Google's DEMO_MAP_ID is used when not set")}
+        {row("Maps JavaScript API key", configured.maps, "GOOGLE_MAPS_API_KEY — 2D/3D maps, markers, boundary editor")}
+        {row("Maps Embed API key", configured.embed, "GOOGLE_MAPS_EMBED_API_KEY — Contact page map")}
+        {row("Places API (New) key", configured.places, "GOOGLE_PLACES_API_KEY — location search (map page, admin pickers)")}
+        {row("Map ID (production)", configured.mapId, "GOOGLE_MAPS_MAP_ID — optional; Google's DEMO_MAP_ID is used when not set")}
       </ul>
       <div className="mt-3 flex items-center gap-3">
         <Button type="button" variant="secondary" disabled={busy || !configured.maps} onClick={run}>

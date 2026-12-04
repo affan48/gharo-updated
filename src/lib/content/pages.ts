@@ -1,10 +1,10 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
 import { db, isDatabaseConfigured } from "@/lib/db";
-import { SYSTEM_PAGES } from "./defaults";
+import { RETIRED_SLUGS, SYSTEM_PAGES } from "./defaults";
 import { DEFAULT_POLICIES, POLICY_DRAFT_DATE } from "./policies";
 
-const SYSTEM = new Set<string>(SYSTEM_PAGES.map((p) => p.slug));
+const SYSTEM = new Set<string>([...SYSTEM_PAGES.map((p) => p.slug), ...RETIRED_SLUGS, "about"]);
 
 export interface PublicPage {
   slug: string;

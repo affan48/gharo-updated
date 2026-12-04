@@ -8,7 +8,7 @@ const OUT = process.argv[3] ?? "scripts/raw/shots";
 const CHROME = process.env.CHROME_PATH ?? "C:/Program Files/Google/Chrome/Application/chrome.exe";
 await fs.mkdir(OUT, { recursive: true });
 
-const routes = ["/", "/about", "/properties", "/properties/gharo-n5-industrial-frontage", "/map", "/rent", "/services", "/contact", "/does-not-exist"];
+const routes = ["/", "/why-gharo", "/properties", "/properties/gharo-n5-industrial-frontage", "/location-intelligence", "/investment-insights", "/rent", "/services", "/contact", "/does-not-exist"];
 const browser = await chromium.launch({ executablePath: CHROME, args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const problems = [];
 

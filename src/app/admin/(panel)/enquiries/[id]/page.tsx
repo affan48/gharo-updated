@@ -3,7 +3,7 @@ import { requirePage } from "@/lib/admin/auth";
 import { row } from "@/lib/rows";
 import { Badge, Card, PageHeader } from "@/components/admin/ui";
 import { EnquiryControls, NoteForm } from "@/components/admin/OpsEditors";
-import { INQUIRY_TYPES } from "@/lib/enquiry";
+import { INQUIRY_TYPES, purposeLabel } from "@/lib/enquiry";
 
 export const metadata = { title: "Enquiry" };
 
@@ -48,6 +48,22 @@ export default async function EnquiryDetail({ params }: { params: Promise<{ id: 
                 <dt className="text-xs text-slate-500">Property</dt>
                 <dd>{e.property_ref ? <a href={`/properties/${e.property_ref.split(" ")[0]}`} target="_blank" className="hover:underline">{e.property_ref}</a> : "—"}</dd>
               </div>
+              {(
+                [
+                  ["Country of residence", e.country],
+                  ["Enquiry purpose", e.purpose ? purposeLabel(e.purpose) : ""],
+                  ["Preferred location", e.preferred_location],
+                  ["Land category", e.land_category],
+                  ["Preferred time / timezone", e.preferred_time],
+                ] as [string, string][]
+              )
+                .filter(([, v]) => v)
+                .map(([k, v]) => (
+                  <div key={k}>
+                    <dt className="text-xs text-slate-500">{k}</dt>
+                    <dd>{v}</dd>
+                  </div>
+                ))}
             </dl>
             <p className="whitespace-pre-wrap rounded-md bg-slate-50 p-4 text-sm">{e.message}</p>
             <p className="mt-3 text-xs text-slate-500">

@@ -17,16 +17,21 @@ export function GlobalSettingsForm({ initial, locations }: { initial: Record<str
     { name: "brand.logoAltUrl", label: "Alternate logo (footer)", type: "media" },
     { name: "brand.mobileLogoUrl", label: "Mobile logo", type: "media" },
     { name: "brand.faviconUrl", label: "Favicon (SVG/PNG)", type: "media" },
-    { name: "hc", label: "Contact information", type: "heading" },
-    { name: "contact.isPlaceholder", label: "Mark contact details as placeholders", type: "toggle", hint: "Shows a ‘placeholder’ notice on the site — switch off once real details are entered." },
-    { name: "contact.phone", label: "Telephone", type: "text" },
-    { name: "contact.whatsapp", label: "WhatsApp number (digits only, with country code)", type: "text" },
-    { name: "contact.email", label: "Email", type: "email" },
+    { name: "brand.established", label: "Year established", type: "number", min: 1900, max: 2100, step: 1, hint: "Years of experience are calculated from this year. Copy can use {established} and {years}." },
+    { name: "hc", label: "Contact information", type: "heading", hint: "Enter CONFIRMED details only. A field left empty is hidden everywhere on the site (header, footer, contact page, WhatsApp buttons) — visitors then use the enquiry form." },
+    { name: "contact.phone", label: "Telephone (leave empty until confirmed)", type: "text" },
+    { name: "contact.whatsapp", label: "WhatsApp number — digits only with country code, e.g. 9230xxxxxxxx (leave empty until confirmed)", type: "text" },
+    { name: "contact.whatsappMessage", label: "Default WhatsApp opening message", type: "textarea", rows: 2 },
+    { name: "contact.email", label: "Business email", type: "email" },
+    { name: "contact.emailLabel", label: "Business email label", type: "text", hint: "e.g. Business & collaboration enquiries" },
+    { name: "contact.enquiryEmail", label: "Enquiry notification email (optional)", type: "email", hint: "Receives website enquiries when SMTP is configured. The server setting ENQUIRY_TO_EMAIL takes precedence." },
+    { name: "contact.addressLabel", label: "Address label", type: "text", hint: "e.g. Karachi office" },
     { name: "contact.address", label: "Office address", type: "textarea", rows: 2 },
-    { name: "contact.hours", label: "Business hours", type: "text" },
+    { name: "contact.hours", label: "Business hours (leave empty until confirmed)", type: "text" },
+    { name: "contact.officeCoordsConfirmed", label: "Office coordinates are confirmed", type: "toggle", hint: "Off: the Contact page shows the written address with an address-based directions link (no map pin). On: the office is pinned at the coordinates below." },
     { name: "contact.officeLat", label: "Office latitude", type: "number", step: 0.000001 },
     { name: "contact.officeLng", label: "Office longitude", type: "number", step: 0.000001 },
-    { name: "__officeLocation", label: "Office location on the map", type: "location", latName: "contact.officeLat", lngName: "contact.officeLng", hint: "Used by the Contact page map and directions." },
+    { name: "__officeLocation", label: "Office location on the map", type: "location", latName: "contact.officeLat", lngName: "contact.officeLng", hint: "Used by the Contact page map and directions only when “Office coordinates are confirmed” is on." },
     { name: "social", label: "Social media links", type: "objectList", itemLabel: "Link", max: 12, fields: [{ name: "label", label: "Network", type: "text" }, { name: "href", label: "URL", type: "url" }] },
     { name: "ha", label: "Appearance", type: "heading", hint: "Colours apply site-wide. Keep strong contrast between background and text." },
     { name: "appearance.ink", label: "Primary background", type: "color" },
@@ -107,14 +112,20 @@ export function ServiceForm({ id, initial }: { id: string | null; initial: Recor
   const router = useRouter();
   const { exec } = useAction();
   const specs: FieldSpec[] = [
-    { name: "number", label: "Number", type: "text" },
-    { name: "title", label: "Title", type: "text" },
+    { name: "title", label: "Title", type: "text", hint: "The service number (01, 02 …) follows the order on the Services list." },
     { name: "slug", label: "Anchor slug", type: "text" },
     { name: "status", label: "Status", type: "select", options: ["draft", "published", "archived"].map((v) => ({ value: v, label: v })) },
     { name: "short", label: "Short description", type: "textarea", rows: 2 },
     { name: "description", label: "Description", type: "textarea", rows: 4 },
-    { name: "points", label: "Key points", type: "stringList", max: 10 },
+    { name: "points", label: "Service highlights", type: "stringList", max: 10 },
     { name: "image", label: "Background image", type: "media" },
+    { name: "hcta", label: "Call to action", type: "heading" },
+    { name: "ctaLabel", label: "CTA label", type: "text", hint: "e.g. Discuss Your Documentation Issue" },
+    { name: "ctaHref", label: "CTA destination", type: "url", hint: "e.g. /contact?type=documentation#enquiry" },
+    { name: "hvid", label: "Video (optional)", type: "heading", hint: "Upload an MP4/WebM or paste a YouTube / Vimeo link. Hidden until a video is set — never an empty player." },
+    { name: "videoUrl", label: "Video file or link", type: "media", accept: "video" },
+    { name: "videoPoster", label: "Video poster image", type: "media" },
+    { name: "videoCaption", label: "Video caption", type: "text" },
   ];
   return (
     <AutoForm
@@ -142,7 +153,7 @@ export function ServiceOrder({ items }: { items: { id: string; title: string; nu
       <ul className="divide-y divide-slate-100 text-sm">
         {list.map((s, i) => (
           <li key={s.id} className="flex items-center gap-2 py-2">
-            <span className="w-8 text-slate-400">{s.number}</span>
+            <span className="w-8 text-slate-400">{String(i + 1).padStart(2, "0")}</span>
             <Link href={`/admin/services?edit=${s.id}`} className="flex-1 hover:underline">
               {s.title} {s.status !== "published" && <span className="text-xs text-amber-700">({s.status})</span>}
             </Link>

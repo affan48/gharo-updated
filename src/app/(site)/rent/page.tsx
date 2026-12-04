@@ -17,7 +17,7 @@ export default async function RentPage() {
     <SectionRenderer
       sections={sections ?? []}
       data={{
-        pageNumber: "05",
+        pageNumber: undefined, // secondary route — not one of the seven primary pages
         slots: {
           listing: (
             <section className="pad-x pb-20 md:pb-24" aria-label="Rental listings">

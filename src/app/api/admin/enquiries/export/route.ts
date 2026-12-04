@@ -16,6 +16,12 @@ export async function GET(req: Request) {
   const status = u.searchParams.get("status");
   if (type) where.type = type.slice(0, 40);
   if (status) where.status = status.slice(0, 32);
+  // same filters as the admin list
+  if (u.searchParams.get("overseas") === "1") where.type = "overseas-consultation";
+  const country = u.searchParams.get("country");
+  const purpose = u.searchParams.get("purpose");
+  if (country) where.country = { contains: country.trim().slice(0, 80) };
+  if (purpose) where.purpose = purpose.slice(0, 40);
   const data = await db().enquiry.findMany({ where, orderBy: { createdAt: "desc" }, take: 10000 });
   const cell = (v: unknown) => {
     let s = v instanceof Date ? v.toISOString() : String(v ?? "");
@@ -24,6 +30,7 @@ export async function GET(req: Request) {
   };
   const cols = [
     ["created_at", "createdAt"], ["name", "name"], ["email", "email"], ["phone", "phone"], ["type", "type"], ["property_ref", "propertyRef"],
+    ["country", "country"], ["purpose", "purpose"], ["preferred_location", "preferredLocation"], ["land_category", "landCategory"], ["preferred_time", "preferredTime"],
     ["status", "status"], ["is_read", "isRead"], ["notification_status", "notificationStatus"], ["message", "message"],
   ] as const;
   const csv = [cols.map((c) => c[0]).join(","), ...data.map((r) => cols.map(([, k]) => cell(r[k])).join(","))].join("\r\n");

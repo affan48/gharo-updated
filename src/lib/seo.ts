@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import type { SeoMeta, SiteSettings } from "@/lib/content/schema";
 
-export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.gharoproperties.com";
+import { siteUrl } from "./site-url";
+
+/** Public origin (runtime; defaults to https://gharoproperties.pk). */
+export const SITE_URL = siteUrl();
 
 /** Builds page metadata from admin-managed SEO fields, falling back to the supplied defaults. */
 export function pageMetadata(opts: { title: string; description: string; path: string; image?: string; seo?: SeoMeta | null; brand?: string }): Metadata {
@@ -37,7 +40,11 @@ export function organizationJsonLd(s: SiteSettings) {
     url: SITE_URL,
     logo: s.brand.logoUrl || `${SITE_URL}/icon.svg`,
     areaServed: ["Gharo", "Dhabeji", "Thatta", "Karachi", "Sindh, Pakistan"].map((name) => ({ "@type": "Place", name })),
-    ...(s.contact.isPlaceholder ? {} : { telephone: s.contact.phone, email: s.contact.email, address: s.contact.address }),
+    // confirmed details only (empty fields are omitted)
+    ...(s.contact.phone ? { telephone: s.contact.phone } : {}),
+    ...(s.contact.email ? { email: s.contact.email } : {}),
+    ...(s.contact.address ? { address: { "@type": "PostalAddress", streetAddress: s.contact.address, addressLocality: "Karachi", addressCountry: "PK" } } : {}),
+    foundingDate: String(s.brand.established),
     sameAs: s.social.map((l) => l.href).filter(Boolean),
   };
 }

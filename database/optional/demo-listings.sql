@@ -1,6 +1,6 @@
 -- =====================================================================
 -- Gharo Properties — OPTIONAL demonstration listings (NOT real inventory)
--- Generated 2026-12-03T17:06:08.084Z by scripts/build-sql.ts — do not edit by hand.
+-- Generated 2026-12-04T17:15:06.999Z by scripts/build-sql.ts — do not edit by hand.
 -- Illustrative properties, rentals and one land-cutting layout, all flagged is_demo = 1 and shown on the
 -- site with a 'Demonstration' badge. For staging / review only. Do NOT import on the live website.
 -- Import AFTER gharo-properties.sql. Idempotent; never overwrites existing rows.

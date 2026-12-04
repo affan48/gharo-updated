@@ -116,22 +116,34 @@ export default function MenuOverlay({
               >
                 <div>
                   <p className="t-label mb-2 text-gold">Enquiries</p>
-                  <a href={telHref(site.contact.phone)} className="flex min-h-11 items-center break-all hover:text-bone">{site.contact.phone}</a>
-                  <a href={`mailto:${site.contact.email}`} className="flex min-h-11 items-center break-all hover:text-bone">{site.contact.email}</a>
+                  {site.contact.phone && (
+                    <a href={telHref(site.contact.phone)} className="flex min-h-11 items-center break-all hover:text-bone">{site.contact.phone}</a>
+                  )}
+                  {site.contact.email && (
+                    <a href={`mailto:${site.contact.email}`} className="flex min-h-11 items-center break-all hover:text-bone">{site.contact.email}</a>
+                  )}
                 </div>
                 <div>
-                  <p className="t-label mb-2 text-gold">WhatsApp</p>
-                  <a href={whatsappLink()} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center hover:text-bone">
-                    Message us →
-                  </a>
+                  {whatsappLink() ? (
+                    <>
+                      <p className="t-label mb-2 text-gold">WhatsApp</p>
+                      <a href={whatsappLink()} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center hover:text-bone">
+                        Message us →
+                      </a>
+                    </>
+                  ) : (
+                    <>
+                      <p className="t-label mb-2 text-gold">Consultation</p>
+                      <Link href="/contact#enquiry" className="inline-flex min-h-11 items-center hover:text-bone">
+                        Send an enquiry →
+                      </Link>
+                    </>
+                  )}
                 </div>
                 <div>
                   <p className="t-label mb-2 text-gold">Region</p>
                   <p>Gharo · Dhabeji · Thatta</p>
                 </div>
-                {site.contact.isPlaceholder && (
-                  <p className="t-coord col-span-full text-mist/60">Contact details shown are placeholders pending confirmation.</p>
-                )}
               </motion.div>
             </nav>
           </div>

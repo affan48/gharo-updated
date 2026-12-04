@@ -64,7 +64,7 @@ function Fallback() {
   );
 }
 
-export default function ConnectivitySection({ content: c }: { content: SectionContent }) {
+export default function ConnectivitySection({ content: c, n = "03" }: { content: SectionContent; n?: string }) {
   const reduced = useReducedMotion();
   const mobile = useIsMobile();
   const lenis = useLenis();
@@ -132,8 +132,9 @@ export default function ConnectivitySection({ content: c }: { content: SectionCo
       ref={section}
       id="connectivity"
       aria-label="The Gharo connectivity experience"
-      data-chapter="03"
+      data-chapter={n}
       data-chapter-title="Connectivity"
+      data-chapter-hide
       className="relative bg-ink"
       style={{ height: reduced ? "100svh" : `${Math.round(100 + keys.length * perStage)}svh` }}
     >
@@ -169,7 +170,7 @@ export default function ConnectivitySection({ content: c }: { content: SectionCo
             <div className="pad-x pointer-events-none absolute inset-x-0 top-[calc(var(--nav-h)+3vh)]">
               <motion.div animate={{ opacity: isIntro || final ? 1 : 0, y: isIntro || final ? 0 : -16 }} transition={{ duration: 0.7 }}>
                 <p className="t-label mb-4 flex items-center gap-3 text-mist">
-                  <span className="text-gold">03</span>
+                  <span className="text-gold">{n}</span>
                   <span className="h-px w-8 bg-line" /> {c.eyebrow || "The Corridor"}
                 </p>
                 <RevealText
@@ -177,6 +178,7 @@ export default function ConnectivitySection({ content: c }: { content: SectionCo
                   className="t-section max-w-4xl"
                   lines={lines.map((l, i) => (i >= c.mutedFrom ? <span key={i} className="text-bone/60">{l}</span> : l))}
                 />
+                {c.subheadline && <p className="mt-4 max-w-xl text-sm text-bone/80 md:text-base">{c.subheadline}</p>}
               </motion.div>
             </div>
 
@@ -233,6 +235,11 @@ export default function ConnectivitySection({ content: c }: { content: SectionCo
                         <MagneticButton onClick={enter} variant="outline" size={mobile ? "sm" : "md"}>
                           Interactive map
                         </MagneticButton>
+                        {c.cta2Label && (
+                          <MagneticButton href={c.cta2Href || "/location-intelligence"} variant="outline" size={mobile ? "sm" : "md"}>
+                            {c.cta2Label}
+                          </MagneticButton>
+                        )}
                       </motion.div>
                     )}
                   </AnimatePresence>

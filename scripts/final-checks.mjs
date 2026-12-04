@@ -75,7 +75,7 @@ try {
     check("animation keeps rendering after the jumps", f1 - f0 > 10, `${f1 - f0} frames in 3 s`);
     await p.screenshot({ path: `${OUT}/hero-after-time-jump.png` }).catch(() => {});
     // navigate away and back (lifecycle)
-    await p.goto(BASE + "/about", { waitUntil: "load" });
+    await p.goto(BASE + "/why-gharo", { waitUntil: "load" });
     await p.waitForTimeout(1500);
     await p.goBack({ waitUntil: "load" });
     await p.waitForTimeout(4000);

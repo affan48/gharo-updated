@@ -212,7 +212,7 @@ export const getServices = cached(
   [TAGS.services],
   async (): Promise<Service[]> => {
     const data = await db().service.findMany({ where: { status: "published", deletedAt: null }, orderBy: { position: "asc" } });
-    return data.length ? rows(data).map(mapService) : defaultServices;
+    return data.length ? rows(data).map((r, i) => mapService(r, i)) : defaultServices;
   },
   () => defaultServices
 );

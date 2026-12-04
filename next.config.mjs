@@ -1,5 +1,6 @@
-import type { NextConfig } from "next";
-
+// @ts-check
+// Plain ESM config (no TypeScript transpile needed when the production server starts).
+//
 // Admin-uploaded media is stored on the local filesystem (UPLOAD_DIR) and served same-origin from /media/…,
 // so no remote image hosts are needed.
 //
@@ -7,9 +8,11 @@ import type { NextConfig } from "next";
 // is a symlink into ~/nodevenv/… OUTSIDE the application root; Turbopack does not resolve dependencies outside
 // its root and fails with "Could not find the Next.js package". Reproduced locally with a junctioned
 // node_modules: Turbopack failed, Webpack built and ran. `next dev` keeps Turbopack.
-const httpsSite = (process.env.NEXT_PUBLIC_SITE_URL ?? "").startsWith("https://");
+const site = process.env.SITE_URL || process.env.NEXT_PUBLIC_SITE_URL || "";
+const httpsSite = site.startsWith("https://");
 
-const nextConfig: NextConfig = {
+/** @type {import("next").NextConfig} */
+const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   devIndicators: false,
@@ -22,6 +25,13 @@ const nextConfig: NextConfig = {
   images: {
     formats: ["image/avif", "image/webp"],
     deviceSizes: [640, 828, 1080, 1440, 1920, 2560],
+  },
+  // Seven-page structure (2026-12): retired URLs move permanently to their replacements. No chains, no loops.
+  async redirects() {
+    return [
+      { source: "/about", destination: "/why-gharo", permanent: true },
+      { source: "/map", destination: "/location-intelligence", permanent: true },
+    ];
   },
   async headers() {
     return [

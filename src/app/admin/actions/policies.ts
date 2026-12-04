@@ -4,7 +4,7 @@ import { requireAction } from "@/lib/admin/auth";
 import { audit, invalidate } from "@/lib/admin/audit";
 import { ok, run, type ActionResult } from "@/lib/admin/result";
 import { parseSectionContent } from "@/lib/content/schema";
-import { SYSTEM_PAGES } from "@/lib/content/defaults";
+import { RETIRED_SLUGS, SYSTEM_PAGES } from "@/lib/content/defaults";
 import { syncMediaRefs } from "@/lib/media/refs";
 import type { Prisma } from "@/generated/prisma/client";
 
@@ -14,7 +14,7 @@ import type { Prisma } from "@/generated/prisma/client";
  * restoreRevision in content.ts) and the SEO manager. Same permission as Website Pages.
  */
 const slug = z.string().trim().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "Use lowercase letters, numbers and hyphens.").max(80);
-const RESERVED = new Set(["admin", "api", "auth", "media", "properties", ...SYSTEM_PAGES.map((p) => p.slug)]);
+const RESERVED = new Set<string>(["admin", "api", "auth", "media", "properties", ...SYSTEM_PAGES.map((p) => p.slug), ...RETIRED_SLUGS]);
 const json = (v: unknown) => JSON.parse(JSON.stringify(v)) as Prisma.InputJsonValue;
 const today = () => new Date().toISOString().slice(0, 10);
 

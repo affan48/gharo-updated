@@ -3,6 +3,7 @@ import Image from "next/image";
 import { useRef } from "react";
 import { gsap, useGSAP } from "@/lib/gsap";
 import MagneticButton from "@/components/ui/MagneticButton";
+import { SectionVideo } from "@/components/sections/FinalSections";
 import type { Service } from "@/data/types";
 
 /** Five full-height chapters that pin and stack; each reveals its own geography and line work. */
@@ -87,9 +88,15 @@ export default function ServiceChapters({ services }: { services: Service[] }) {
                       </li>
                     ))}
                   </ul>
-                  <MagneticButton href={`/contact?type=general-consultation&service=${s.slug}`} variant="outline" className="self-start">
-                    Enquire about this service
+                  <MagneticButton href={s.ctaHref || `/contact?type=general-consultation&service=${s.slug}#enquiry`} variant="outline" className="self-start">
+                    {s.ctaLabel || "Enquire about this service"}
                   </MagneticButton>
+                  {s.videoUrl && (
+                    <SectionVideo
+                      c={{ showVideo: true, video: s.videoUrl, thumbnail: s.videoPoster ?? "", videoTitle: s.title, videoCaption: s.videoCaption ?? "" }}
+                      className="hidden max-w-sm md:block"
+                    />
+                  )}
                 </div>
               </div>
             </div>

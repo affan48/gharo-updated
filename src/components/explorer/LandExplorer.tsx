@@ -6,8 +6,8 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { useSiteData } from "@/components/layout/SiteData";
 import { useGeoLayers } from "@/components/map/useGeoLayers";
 import { useIsMobile, useReducedMotion } from "@/lib/hooks";
-import { googleConfigured, supportsWebGL2 } from "@/lib/google/maps";
-import { useGoogleStatus } from "@/lib/google/useGoogle";
+import { supportsWebGL2 } from "@/lib/google/maps";
+import { useGoogleConfig, useGoogleStatus } from "@/lib/google/useGoogle";
 import { useCanUse } from "@/lib/maps/health";
 import { LAYER_COLORS, routeStyle } from "@/lib/geo-layers";
 import { availabilityLabel, formatPrice } from "@/lib/format";
@@ -47,6 +47,7 @@ export default function LandExplorer({ items, height = "min(82svh, 820px)" }: { 
   const mobile = useIsMobile();
   const reduced = useReducedMotion();
   const status = useGoogleStatus();
+  const googleCfg = useGoogleConfig();
   const usable = useCanUse(); // breaker state, hydration-safe
   const geo = useGeoLayers();
 
@@ -81,7 +82,7 @@ export default function LandExplorer({ items, height = "min(82svh, 820px)" }: { 
   );
 
   /* ------------------------------ provider choice ------------------------------ */
-  const gWanted = googleConfigured() && surface.provider !== "maplibre" && (surface.provider === "google" || settings.maps.provider === "google");
+  const gWanted = googleCfg.maps && surface.provider !== "maplibre" && (surface.provider === "google" || settings.maps.provider === "google");
   const g2dOk = gWanted && status !== "failed" && !failed.g2d && usable("g2d");
   const g3dOk = gWanted && status !== "failed" && !failed.g3d && webgl2 && usable("g3d");
   const renderer: R = mode === "architectural" ? "ml" : mode === "3d" ? (g3dOk ? "g3d" : "ml") : g2dOk ? "g2d" : "ml";

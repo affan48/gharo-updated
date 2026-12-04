@@ -1,3 +1,4 @@
+import { siteUrl } from "@/lib/site-url";
 import "server-only";
 import { cookies, headers } from "next/headers";
 import { cache } from "react";
@@ -29,7 +30,7 @@ export async function clientInfo() {
   return { ip: h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || "local", ua: (h.get("user-agent") ?? "").slice(0, 255) };
 }
 
-const secureCookie = () => process.env.NODE_ENV === "production" && (process.env.NEXT_PUBLIC_SITE_URL ?? "").startsWith("https://");
+const secureCookie = () => process.env.NODE_ENV === "production" && siteUrl().startsWith("https://");
 
 export async function createSession(userId: string) {
   const token = randomBytes(32).toString("base64url");

@@ -55,7 +55,7 @@ async function session(store) {
 async function openExplorer(page) {
   await page.goto(BASE + "/", { waitUntil: "load", timeout: 120000 });
   await page.waitForTimeout(1500);
-  await page.locator('section[data-chapter="06"]').scrollIntoViewIfNeeded({ timeout: 60000 });
+  await page.locator("#land-explorer").scrollIntoViewIfNeeded({ timeout: 60000 });
   await page.waitForTimeout(800);
   const ex = page.locator("[data-land-explorer]").first();
   await ex.scrollIntoViewIfNeeded({ timeout: 60000 });
@@ -91,7 +91,7 @@ const switches = (page) => page.evaluate(() => window.__switches ?? []);
   console.log(`  info: contact page Embed requests while JS-API quota is exhausted: ${s.google.embed} (attempted only when an Embed key is configured)`);
   // the breaker state lives in localStorage (invisible to the server): pages that render maps immediately must
   // still hydrate without a server/client mismatch
-  for (const path of ["/map", "/properties", "/"]) {
+  for (const path of ["/location-intelligence", "/contact", "/properties", "/"]) {
     await s.page.goto(BASE + path, { waitUntil: "load", timeout: 120000 });
     await s.page.waitForTimeout(4000);
   }

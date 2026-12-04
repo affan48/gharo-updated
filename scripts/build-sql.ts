@@ -111,7 +111,11 @@ console.log(`✓ database/optional/demo-listings.sql: ${demo.length} statements 
 // Each contains that migration's DDL, its migration-history record and the idempotent content inserts
 // (which add new default rows such as the policy pages but never overwrite rows edited in the admin).
 mkdirSync("database/upgrades", { recursive: true });
+const latest = migrations[migrations.length - 1];
 for (const m of migrations.slice(1)) {
+  // Only the NEWEST upgrade carries the content seed + guarded content upgrade: an installation several releases
+  // behind imports the files in order, and earlier files must not reference columns added by later migrations.
+  const withContent = m === latest;
   const sql = readFileSync(path.join(dir, m, "migration.sql"), "utf8").trim();
   const checksum = createHash("sha256").update(readFileSync(path.join(dir, m, "migration.sql"))).digest("hex");
   const up = [
@@ -122,6 +126,7 @@ for (const m of migrations.slice(1)) {
     `-- 2. Check it has not been applied already: SELECT migration_name FROM _prisma_migrations WHERE migration_name = '${m}';`,
     "--    If that returns a row, do NOT import this file.",
     "-- 3. phpMyAdmin → select the database → Import → this file.",
+    "-- Import ALL upgrade files that are not yet applied, oldest first; only the newest one contains content.",
     "-- Equivalent terminal method: npm run db:deploy && npm run db:seed",
     "-- No DROP statements; existing content is preserved.",
     "-- =====================================================================",
@@ -133,10 +138,14 @@ for (const m of migrations.slice(1)) {
     "",
     `INSERT INTO \`_prisma_migrations\` (\`id\`, \`checksum\`, \`finished_at\`, \`migration_name\`, \`logs\`, \`rolled_back_at\`, \`started_at\`, \`applied_steps_count\`) VALUES ('${sid("migration:" + m)}', '${checksum}', CURRENT_TIMESTAMP(3), '${m}', NULL, NULL, CURRENT_TIMESTAMP(3), 1) ON DUPLICATE KEY UPDATE \`id\` = \`id\`;`,
     "",
-    "-- new default content (idempotent: existing rows are left untouched)",
-    "SET FOREIGN_KEY_CHECKS = 0;",
-    ...seed,
-    "SET FOREIGN_KEY_CHECKS = 1;",
+    ...(withContent
+      ? [
+          "-- new default content + guarded release content upgrade (idempotent; administrator edits are never overwritten)",
+          "SET FOREIGN_KEY_CHECKS = 0;",
+          ...seed,
+          "SET FOREIGN_KEY_CHECKS = 1;",
+        ]
+      : ["-- structure only — the newest upgrade file adds the current default content"]),
     "",
   ];
   writeFileSync(`database/upgrades/${m}.sql`, up.join("\n"), "utf8");

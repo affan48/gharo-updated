@@ -49,6 +49,7 @@ step responsive node scripts/responsive.mjs "$BASE"
 step flows node scripts/flows.mjs "$BASE"
 step final-checks node scripts/final-checks.mjs "$BASE"
 step map-health node scripts/map-health-test.mjs "$BASE"
+step final-content node scripts/final-content-test.mjs "$BASE"
 step screenshots node scripts/screens.mjs "$BASE"
 step perf node scripts/perf.mjs "$BASE"
 stop_servers

@@ -13,6 +13,8 @@ import { parseUpload } from "@/lib/media/multipart";
 
 export const runtime = "nodejs";
 sharp.cache(false); // never keep uploaded temp files open (Windows/cPanel file locks)
+// 1 GB shared hosting: one libvips worker thread keeps peak memory predictable during uploads
+sharp.concurrency(1);
 export const dynamic = "force-dynamic";
 
 const limit = (kind: MediaKind) =>
@@ -88,7 +90,7 @@ export async function POST(req: Request) {
   try {
     if (!resolveSafe(storagePath)) throw new Error("Invalid storage path");
     if (kind === "image") {
-      const img = sharp(file.tmp, { failOn: "error", limitInputPixels: 80_000_000 }).rotate();
+      const img = sharp(file.tmp, { failOn: "error", limitInputPixels: 50_000_000 /* ≈ 48 MP phone photos; bounds decode memory */ }).rotate();
       const info = await img.metadata();
       if (!info.width || !info.height) throw new Error("Not a valid image");
       const master = await img.clone().resize({ width: Math.min(2560, info.width), withoutEnlargement: true }).webp({ quality: 82 }).toBuffer({ resolveWithObject: true });

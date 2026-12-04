@@ -2,6 +2,7 @@
 "use client";
 import { importLibrary, setOptions } from "@googlemaps/js-api-loader";
 import { classifyGoogleError, fail as healthFail, health, type FailureKind, type Provider } from "@/lib/maps/health";
+import { publicConfig } from "@/lib/public-config";
 
 /**
  * Single shared Google Maps JavaScript API loader (official @googlemaps/js-api-loader).
@@ -14,15 +15,16 @@ import { classifyGoogleError, fail as healthFail, health, type FailureKind, type
  *  - The key is a browser key: it is visible in requests by design and must be protected with website
  *    (HTTP referrer) + API restrictions in Google Cloud Console. See GOOGLE-MAPS-SETUP.md.
  */
-export const GOOGLE_KEY = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY ?? "";
-export const EMBED_KEY = process.env.NEXT_PUBLIC_GOOGLE_MAPS_EMBED_API_KEY ?? "";
-export const PLACES_KEY = process.env.NEXT_PUBLIC_GOOGLE_PLACES_API_KEY ?? "";
+/** Keys are read at runtime (lib/public-config): environment on the server, /gp-config.js in the browser. */
+export const googleKey = () => publicConfig().mapsKey;
+export const embedKey = () => publicConfig().embedKey;
+export const placesKey = () => publicConfig().placesKey;
 /** Map ID for vector maps / Advanced Markers. DEMO_MAP_ID is Google's test ID — set your own for production. */
-export const MAP_ID = process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID || "DEMO_MAP_ID";
+export const mapId = () => publicConfig().mapId || "DEMO_MAP_ID";
 
 export type GoogleStatus = "unconfigured" | "idle" | "loading" | "ready" | "failed";
 
-let status: GoogleStatus = GOOGLE_KEY ? "idle" : "unconfigured";
+let status: GoogleStatus = "idle";
 let failure = "";
 let configured = false;
 const listeners = new Set<() => void>();
@@ -56,7 +58,7 @@ export function reportGoogleFailure(reason: string, provider?: Provider, kind: F
   for (const p of provider ? [provider] : attribute()) healthFail(p, kind, reason);
 }
 
-export const googleStatus = () => status;
+export const googleStatus = (): GoogleStatus => (googleKey() ? status : "unconfigured");
 export const googleFailure = () => failure;
 export function onGoogleStatus(fn: () => void) {
   listeners.add(fn);
@@ -81,12 +83,12 @@ function configure() {
     } else if (/Maps Demo Key limit reached|exceeded your (daily )?request quota/i.test(msg)) reportGoogleFailure("Google Maps quota reached", undefined, "quota");
     original(...args);
   };
-  setOptions({ key: GOOGLE_KEY, v: "weekly", language: "en", region: "PK" });
+  setOptions({ key: googleKey(), v: "weekly", language: "en", region: "PK" });
 }
 
 /** Loads a Maps JS library once; resolves to null (never throws) when Google is unavailable. */
 export async function loadGoogle<T extends keyof google.maps.ImportLibraryMap>(lib: T): Promise<google.maps.ImportLibraryMap[T] | null> {
-  if (!GOOGLE_KEY) return null;
+  if (!googleKey()) return null;
   if (status === "failed") return null;
   configure();
   if (status === "idle") {
@@ -112,7 +114,7 @@ export async function loadGoogle<T extends keyof google.maps.ImportLibraryMap>(l
   }
 }
 
-export const googleConfigured = () => !!GOOGLE_KEY;
+export const googleConfigured = () => !!googleKey();
 
 /** WebGL2 is required for Google's 3D maps. */
 export function supportsWebGL2() {
@@ -139,8 +141,9 @@ export function openInMapsUrl(lat: number, lng: number) {
 }
 /** Maps Embed API (place mode with coordinates; satellite). Billed as Embed — unlimited at no charge per Google pricing. */
 export function embedUrl(lat: number, lng: number, zoom = 15, mapType: "satellite" | "roadmap" = "satellite") {
-  if (!EMBED_KEY || !valid(lat, lng)) return null;
-  return `https://www.google.com/maps/embed/v1/place?key=${encodeURIComponent(EMBED_KEY)}&q=${encodeURIComponent(`${fmt(lat)},${fmt(lng)}`)}&zoom=${Math.round(zoom)}&maptype=${mapType}`;
+  const key = embedKey();
+  if (!key || !valid(lat, lng)) return null;
+  return `https://www.google.com/maps/embed/v1/place?key=${encodeURIComponent(key)}&q=${encodeURIComponent(`${fmt(lat)},${fmt(lng)}`)}&zoom=${Math.round(zoom)}&maptype=${mapType}`;
 }
 
 /* ------------------------------ geometry helpers ------------------------------ */

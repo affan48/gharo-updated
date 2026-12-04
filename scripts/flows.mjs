@@ -69,7 +69,7 @@ check("WhatsApp link present", !!wa && wa.startsWith("https://wa.me/"));
 
 // 4. Interactive map page
 step = "4 Interactive map page";
-await p.goto(BASE + "/map", { waitUntil: "load" });
+await p.goto(BASE + "/location-intelligence", { waitUntil: "load" });
 await p.waitForTimeout(3000);
 await p.evaluate(() => window.scrollTo(0, 560));
 await p.waitForTimeout(10000);

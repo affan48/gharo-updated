@@ -5,8 +5,7 @@
  * Preserves all Phase 2 content; demonstration listings stay flagged is_demo.
  */
 import { LAND_EXPLORER_DESCRIPTION } from "../src/lib/explorer";
-import { createHash } from "node:crypto";
-import { allDefaultSections, defaultChapters, defaultLandProjects, defaultNavigation, defaultSeo, defaultSettings, SYSTEM_PAGES } from "../src/lib/content/defaults";
+import { allDefaultSections, defaultChapters, defaultLandProjects, defaultNavigation, defaultSeo, defaultSettings, pageKeyOf, SYSTEM_PAGES } from "../src/lib/content/defaults";
 import { DEFAULT_POLICIES, policyContent } from "../src/lib/content/policies";
 import { properties } from "../src/data/properties";
 import { rentals } from "../src/data/rentals";
@@ -16,11 +15,9 @@ import roadsJson from "../src/data/geo/roads.json";
 import zonesJson from "../src/data/geo/zones.json";
 import railJson from "../src/data/geo/rail.json";
 
-/** Deterministic UUID (v5-style) from a stable name. */
-export function sid(name: string) {
-  const h = createHash("sha1").update("gharo-properties:" + name).digest("hex");
-  return `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-${((parseInt(h.slice(16, 18), 16) & 0x3f) | 0x80).toString(16)}${h.slice(18, 20)}-${h.slice(20, 32)}`;
-}
+import { sid } from "./seed-data-ids";
+import { contentUpgradeStatements } from "./content-upgrade";
+export { sid };
 
 type V = string | number | boolean | null | undefined | object | Date;
 const lit = (v: V): string => {
@@ -90,6 +87,9 @@ export function seedStatements(mode: ListingMode = listingMode()): string[] {
   const out: string[] = [];
   const listing: string[] = [];
   const keep = (x: { isDemo: boolean }) => mode === "all" || (mode === "demo" ? x.isDemo : !x.isDemo);
+  const upgrade = contentUpgradeStatements();
+  // release content upgrade, part 1 (renames that must happen before inserts keyed by the new values)
+  for (const u of upgrade.pre) out.push(u.sql);
 
   for (const r of ROLES) out.push(insert("roles", r));
   for (const [id, label] of PERMISSIONS) out.push(insert("permissions", { id, label }));
@@ -100,15 +100,15 @@ export function seedStatements(mode: ListingMode = listingMode()): string[] {
   out.push(insert("animation_settings", { id: "global", value: animation, updated_at: NOW }));
 
   defaultNavigation.forEach((n, i) =>
-    out.push(insert("navigation_items", { id: sid(`nav:${n.href}`), menu: "header", label: n.label, href: n.href, image: n.image, visible: n.visible, position: i, created_at: NOW, updated_at: NOW }))
+    out.push(insert("navigation_items", { id: sid(`nav:${n.seedKey}`), menu: "header", label: n.label, href: n.href, image: n.image, visible: n.visible, position: i, created_at: NOW, updated_at: NOW }))
   );
 
-  SYSTEM_PAGES.forEach((p, i) => out.push(insert("pages", { id: sid(`page:${p.slug}`), slug: p.slug, title: p.title, is_system: true, status: "published", position: i, created_at: NOW, updated_at: NOW })));
+  SYSTEM_PAGES.forEach((p, i) => out.push(insert("pages", { id: sid(`page:${p.key}`), slug: p.slug, title: p.title, is_system: true, status: "published", position: i, created_at: NOW, updated_at: NOW })));
   for (const s of allDefaultSections())
     out.push(
       insert("page_sections", {
-        id: sid(`section:${s.page}:${s.key}`),
-        page_id: sid(`page:${s.page}`),
+        id: sid(`section:${pageKeyOf(s.page)}:${s.key}`),
+        page_id: sid(`page:${pageKeyOf(s.page)}`),
         key: s.key,
         type: s.type,
         position: s.position,
@@ -142,7 +142,7 @@ export function seedStatements(mode: ListingMode = listingMode()): string[] {
 
   services.forEach((s, i) =>
     out.push(
-      insert("services", { id: sid(`service:${s.slug}`), slug: s.slug, number: s.number, title: s.title, short: s.short, description: s.description, points: s.points, image: s.image, position: i, status: "published", created_at: NOW, updated_at: NOW })
+      insert("services", { id: sid(`service:${s.slug}`), slug: s.slug, number: s.number, title: s.title, short: s.short, description: s.description, points: s.points, image: s.image, cta_label: s.ctaLabel ?? "", cta_href: s.ctaHref ?? "", position: i, status: "published", created_at: NOW, updated_at: NOW })
     )
   );
 
@@ -373,5 +373,7 @@ export function seedStatements(mode: ListingMode = listingMode()): string[] {
         `UPDATE \`page_sections\` SET \`${col}\` = JSON_SET(\`${col}\`, '$.eyebrow', 'Interactive Land Explorer', '$.description', ${lit(LAND_EXPLORER_DESCRIPTION)}) WHERE \`type\` = 'landExplorer' AND JSON_UNQUOTE(JSON_EXTRACT(\`${col}\`, '$.eyebrow')) = 'Land Cutting Explorer';`
     )
   );
+  // release content upgrade, part 2 (field-level updates guarded by the previous defaults)
+  for (const u of upgrade.post) out.push(u.sql);
   return mode === "demo" ? listing : [...out, ...listing];
 }

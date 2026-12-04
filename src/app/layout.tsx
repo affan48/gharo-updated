@@ -1,4 +1,6 @@
+import { siteUrl } from "@/lib/site-url";
 import type { Metadata, Viewport } from "next";
+import Script from "next/script";
 import { DM_Sans, Inter, Manrope, Sora, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 import { getSettings } from "@/lib/content";
@@ -12,7 +14,7 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-inter", weight: ["30
 
 export async function generateMetadata(): Promise<Metadata> {
   const s = await getSettings();
-  const url = process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.gharoproperties.com";
+  const url = siteUrl();
   return {
     metadataBase: new URL(url),
     title: { default: `${s.brand.name} — ${s.brand.tagline}`, template: `%s — ${s.brand.name}` },
@@ -55,6 +57,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: bootScript }} />
+        {/* runtime browser config (Google browser keys) — read from the server environment, not compiled in */}
+        <Script src="/gp-config.js" strategy="beforeInteractive" />
       </head>
       <body className="bg-ink text-bone">{children}</body>
     </html>

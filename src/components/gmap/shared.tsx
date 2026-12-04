@@ -1,7 +1,7 @@
 /// <reference types="google.maps" />
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { directionsUrl, googleStatus, loadGoogle, MAP_ID, openInMapsUrl, reportGoogleFailure, supportsWebGL2 } from "@/lib/google/maps";
+import { directionsUrl, googleStatus, loadGoogle, mapId, openInMapsUrl, reportGoogleFailure, supportsWebGL2 } from "@/lib/google/maps";
 import { begin, canUse, fail as healthFail, health, ok, useCanUse } from "@/lib/maps/health";
 
 const broken = (p: "g2d" | "g3d") => ["quota", "unavailable", "temporary"].includes(health(p).state);
@@ -54,7 +54,7 @@ export function useGoogleMap2D(ref: React.RefObject<HTMLDivElement | null>, init
       m = new maps.Map(host, {
         center: i.center,
         zoom: i.zoom,
-        mapId: MAP_ID,
+        mapId: mapId(),
         mapTypeId: i.mode,
         gestureHandling: i.gesture ?? "cooperative", // page keeps scrolling; ctrl/two-finger to move the map
         mapTypeControl: false,

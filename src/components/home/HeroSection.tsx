@@ -25,7 +25,7 @@ function StillImage({ c, priority = true }: { c: SectionContent; priority?: bool
   );
 }
 
-export default function HeroSection({ content: c }: { content: SectionContent }) {
+export default function HeroSection({ content: c, total = "09" }: { content: SectionContent; total?: string }) {
   const reduced = useReducedMotion();
   const mobile = useIsMobile();
   const scale = usePinnedScale(mobile);
@@ -69,7 +69,7 @@ export default function HeroSection({ content: c }: { content: SectionContent })
   const height = pinned ? `${Math.round(100 + 110 * scale)}svh` : "100svh";
 
   return (
-    <section ref={section} className="relative" style={{ height }} data-chapter="01" data-chapter-title="The Arrival" aria-label="The Arrival">
+    <section ref={section} className="relative" style={{ height }} data-chapter="01" data-chapter-title="The Arrival" data-chapter-hide aria-label="The Arrival">
       <div className="sticky top-0 h-[100svh] overflow-hidden">
         <div className="absolute inset-0">
           <StillImage c={c} />
@@ -107,7 +107,8 @@ export default function HeroSection({ content: c }: { content: SectionContent })
         <div ref={copy} className="pad-x pointer-events-none absolute inset-x-0 bottom-[max(13svh,96px)] md:bottom-[14svh]">
           <p className="t-label mb-4 flex items-center gap-3 text-bone/80 md:mb-6">
             <span className="gold-dot" />
-            {gharo ? formatCoord(gharo.lng, gharo.lat) : ""} {c.eyebrow && <span className="hidden sm:inline">— {c.eyebrow}</span>}
+            {c.eyebrow && <span>{c.eyebrow}</span>}
+            {gharo && <span className="hidden text-bone/60 md:inline">— {formatCoord(gharo.lng, gharo.lat)}</span>}
           </p>
           <RevealText
             as="h1"
@@ -118,15 +119,22 @@ export default function HeroSection({ content: c }: { content: SectionContent })
           />
           <div className="mt-6 flex flex-col gap-5 md:mt-9 md:flex-row md:items-center md:gap-12">
             {c.subheadline && (
-              <Reveal delay={0.5} className="max-w-xs text-sm text-bone/80 md:text-base">
+              <Reveal delay={0.5} className="max-w-md text-sm text-bone/80 md:text-base">
                 <p>{c.subheadline}</p>
               </Reveal>
             )}
-            {c.ctaLabel && (
-              <Reveal delay={0.7} className="pointer-events-auto">
-                <MagneticButton href={c.ctaHref || "/properties"} size={mobile ? "md" : "lg"}>
-                  {c.ctaLabel}
-                </MagneticButton>
+            {(c.ctaLabel || c.cta2Label) && (
+              <Reveal delay={0.7} className="pointer-events-auto flex flex-wrap items-center gap-3">
+                {c.ctaLabel && (
+                  <MagneticButton href={c.ctaHref || "/properties"} size={mobile ? "md" : "lg"}>
+                    {c.ctaLabel}
+                  </MagneticButton>
+                )}
+                {c.cta2Label && (
+                  <MagneticButton href={c.cta2Href || "/contact"} variant="outline" size={mobile ? "md" : "lg"}>
+                    {c.cta2Label}
+                  </MagneticButton>
+                )}
               </Reveal>
             )}
           </div>
@@ -140,7 +148,7 @@ export default function HeroSection({ content: c }: { content: SectionContent })
             <span className="t-label text-bone/70">Scroll to descend</span>
           </div>
           <span className="t-coord text-bone/70">
-            <span className="text-bone">01</span> / 09
+            <span className="text-bone">01</span> / {total}
           </span>
         </div>
         {mode === "3d" && (

@@ -5,7 +5,7 @@ A single SQL file for **phpMyAdmin** (or the `mysql` / `mariadb` command line) t
 1. **Structure** — every table, index and foreign key (the Prisma migrations in `prisma/migrations/`, in order).
 2. **Migration history** — a `_prisma_migrations` table recording those migrations, so `npm run db:deploy` later applies only *new* migrations.
 3. **Default data** — the 4 roles, 17 permissions and the role → permission matrix.
-4. **All website content** — pages and sections, global/map/Land Explorer/regional-map settings, animation settings, navigation, services, SEO, the four policy pages, property categories, map locations (including the verified Dhabeji SEZ and CPEC facts), verified routes and zones, the nine connectivity chapters (09 = CPEC & Industrial Connectivity) and the API-health table.
+4. **All website content** — pages and sections, global/map/Land Explorer/regional-map settings, animation settings, navigation, services, SEO, the four policy pages, property categories, map locations (including the verified Dhabeji SEZ and CPEC facts), verified routes and zones, the nine connectivity chapters (09 = CPEC & Industrial Connectivity), the API-health table, the seven-page navigation (Why Gharo?, Location Intelligence, Investment Insights), the Documentation and Overseas sections, the official five services, the confirmed contact details (Karachi office, admin@gharoproperties.pk) and the ten enquiry categories.
 5. **Listings: genuine records only.** The production file contains **no demonstration inventory**, so the live site starts with no listings ("New land opportunities coming soon"). Add real properties in Admin → Listings.
 
 ## Optional: demonstration listings (`optional/demo-listings.sql`) — not for production
@@ -49,6 +49,9 @@ Current upgrades (import in this order, skipping any already listed in `_prisma_
 | `20261130191132_policy_pages.sql` | `pages.kind`, `footer_label`, `show_in_footer`, `footer_position` and the policy pages |
 | `20261201181545_property_address.sql` | `properties.address` |
 | `20261202185337_map_system.sql` | map-system columns (locations, routes, zones, chapters, property Map & Location fields), `map_health_events`, chapter 09 and the CPEC content |
+| `20261204120000_final_content.sql` | overseas enquiry fields (country, purpose, preferred location, land category, preferred time), service CTA + video fields, the seven-page structure, Why Gharo? / Investment Insights pages, Documentation and Overseas sections, and the **guarded content upgrade** (copy is replaced only where it still equals the previous default — admin edits are kept; placeholder contact values are replaced by the confirmed details or left empty) |
+
+Only the newest upgrade file contains content; older ones are structure-only, so an installation several releases behind can import them in order. Preview the content changes on a server with Terminal: `npm run content:upgrade` (dry run).
 
 Upgrade files never add demonstration listings and never overwrite rows edited in the admin.
 

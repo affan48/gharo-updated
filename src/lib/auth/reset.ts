@@ -1,3 +1,4 @@
+import { siteUrl } from "@/lib/site-url";
 import "server-only";
 import { headers } from "next/headers";
 import { randomBytes } from "node:crypto";
@@ -5,8 +6,8 @@ import { db } from "@/lib/db";
 import { hashToken } from "./session";
 
 async function origin() {
-  const site = process.env.NEXT_PUBLIC_SITE_URL;
-  if (site) return site.replace(/\/$/, "");
+  const site = siteUrl();
+  if (site) return site;
   const h = await headers();
   const host = h.get("host");
   return host ? `${process.env.NODE_ENV === "production" ? "https" : "http"}://${host}` : "";

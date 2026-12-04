@@ -10,13 +10,15 @@ export default async function ServicesAdmin({ searchParams }: { searchParams: Pr
   const { db } = await requirePage("services");
   const { edit } = await searchParams;
   const data = rows(await db.service.findMany({ where: { deletedAt: null }, orderBy: { position: "asc" } }));
-  const current = edit && edit !== "new" ? data.find((s) => s.id === edit) : null;
-  const blank = { number: String(data.length + 1).padStart(2, "0"), title: "", slug: "", status: "draft", short: "", description: "", points: [], image: "" };
+  const found = edit && edit !== "new" ? data.find((s) => s.id === edit) : null;
+  // form fields are camelCase; rows() returns snake_case columns
+  const current = found ? ({ ...found, ctaLabel: found.cta_label ?? "", ctaHref: found.cta_href ?? "", videoUrl: found.video_url ?? "", videoPoster: found.video_poster ?? "", videoCaption: found.video_caption ?? "" } as unknown as Record<string, unknown> & { id: string; title: string }) : null;
+  const blank = { number: "", title: "", slug: "", status: "draft", short: "", description: "", points: [], image: "", ctaLabel: "", ctaHref: "", videoUrl: "", videoPoster: "", videoCaption: "" };
   return (
     <>
       <PageHeader
         title="Services"
-        description="Shown on the homepage services section and the Services page chapters."
+        description="One source for the homepage services section, the Services page chapters and the footer. Numbers (01, 02 …) follow this order — use ↑ ↓ and save."
         actions={
           <Link href="/admin/services?edit=new" className="h-10 rounded-md bg-slate-900 px-4 text-sm font-medium leading-10 text-white hover:bg-slate-700">
             + New service
@@ -25,7 +27,7 @@ export default async function ServicesAdmin({ searchParams }: { searchParams: Pr
       />
       <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
         <Card title="Order">
-          <ServiceOrder items={data.map((s) => ({ id: s.id, title: s.title, number: s.number, status: s.status }))} />
+          <ServiceOrder items={data.map((s, i) => ({ id: s.id, title: s.title, number: String(i + 1).padStart(2, "0"), status: s.status }))} />
         </Card>
         {(current || edit === "new") && (
           <Card title={current ? `Edit: ${current.title}` : "New service"}>

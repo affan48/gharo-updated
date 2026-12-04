@@ -2,9 +2,10 @@ import Link from "next/link";
 import type { NavItem, SiteSettings } from "@/lib/content/schema";
 import Logo from "./Logo";
 import FooterLegal from "./FooterLegal";
+import { telLink, whatsappLink } from "@/lib/contact";
+import { SITE_DISCLAIMER } from "@/lib/content/defaults";
 
 const IMAGE_CREDIT = "Imagery: Sentinel-2 cloudless 2016 by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016), CC BY 4.0";
-const tel = (p: string) => `tel:${p.replace(/[^+0-9]/g, "")}`;
 
 /** Small brand glyphs for common networks; anything else falls back to its label. */
 function SocialIcon({ href }: { href: string }) {
@@ -32,7 +33,9 @@ export default function Footer({
 }) {
   const { brand, contact, footer, social } = settings;
   const year = new Date().getFullYear();
-  const wa = `https://wa.me/${contact.whatsapp}?text=${encodeURIComponent("Hello Gharo Properties, I would like to enquire about")}`;
+  // only confirmed details render; unconfigured actions are hidden
+  const wa = whatsappLink(contact);
+  const telHref = telLink(contact.phone);
   const heading = "t-label mb-4 text-gold md:mb-5";
   const link = "inline-flex min-h-9 items-center py-1 text-[0.875rem] leading-snug text-bone/80 sm:text-[0.95rem] underline-offset-4 transition-colors hover:text-bone focus-visible:text-bone focus-visible:underline lg:min-h-0 lg:py-1";
   return (
@@ -42,6 +45,7 @@ export default function Footer({
         <div className="col-span-2 md:col-span-4">
           <Logo name={brand.name} logoUrl={brand.logoAltUrl || brand.logoUrl} />
           <p className="mt-6 max-w-sm text-[1.05rem] font-light leading-snug text-bone/90 md:mt-8 md:text-xl">{brand.tagline}</p>
+          <p className="t-label mt-4 text-gold">Established {brand.established}</p>
           <p className="mt-3 max-w-sm text-sm leading-relaxed text-mist">{footer.description || brand.description}</p>
           {social.length > 0 && (
             <ul className="mt-6 flex flex-wrap gap-2" aria-label="Social media">
@@ -113,35 +117,53 @@ export default function Footer({
         <div className="col-span-2 md:col-span-3">
           <p className={heading}>Contact</p>
           <address className="not-italic">
-            <p className="max-w-xs text-sm leading-relaxed text-mist">{contact.address}</p>
+            {contact.address && (
+              <>
+                {contact.addressLabel && <p className="t-label !text-[9px] text-mist">{contact.addressLabel}</p>}
+                <p className="mt-1 max-w-xs text-sm leading-relaxed text-mist">{contact.address}</p>
+              </>
+            )}
             <ul className="mt-3 space-y-0.5 md:space-y-1">
-              <li>
-                <a href={tel(contact.phone)} className={link}>
-                  {contact.phone}
-                </a>
-              </li>
-              <li>
-                <a href={`mailto:${contact.email}`} className={`${link} break-all`}>
-                  {contact.email}
-                </a>
-              </li>
+              {telHref && (
+                <li>
+                  <a href={telHref} className={link}>
+                    {contact.phone}
+                  </a>
+                </li>
+              )}
+              {contact.email && (
+                <li>
+                  <a href={`mailto:${contact.email}`} className={`${link} break-all`}>
+                    {contact.email}
+                  </a>
+                  {contact.emailLabel && <span className="block text-[11px] text-mist">{contact.emailLabel}</span>}
+                </li>
+              )}
               {contact.hours && <li className="pt-1 text-sm text-mist">{contact.hours}</li>}
             </ul>
           </address>
-          <div className="mt-5 grid grid-cols-2 gap-2 sm:max-w-xs">
-            <a href={tel(contact.phone)} className="inline-flex h-11 items-center justify-center border hairline text-xs uppercase tracking-[0.14em] text-bone transition-colors hover:border-gold/60 hover:text-gold">
-              Call
-            </a>
-            <a
-              href={wa}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex h-11 items-center justify-center border border-gold/50 text-xs uppercase tracking-[0.14em] text-gold transition-colors hover:bg-gold hover:text-ink"
-            >
-              WhatsApp
-            </a>
-          </div>
-          {contact.isPlaceholder && <p className="t-coord mt-4 text-mist/60">Placeholder contact details.</p>}
+          {(telHref || wa) && (
+            <div className="mt-5 grid grid-cols-2 gap-2 sm:max-w-xs">
+              {telHref && (
+                <a href={telHref} className="inline-flex h-11 items-center justify-center border hairline text-xs uppercase tracking-[0.14em] text-bone transition-colors hover:border-gold/60 hover:text-gold">
+                  Call
+                </a>
+              )}
+              {wa && (
+                <a
+                  href={wa}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-11 items-center justify-center border border-gold/50 text-xs uppercase tracking-[0.14em] text-gold transition-colors hover:bg-gold hover:text-ink"
+                >
+                  WhatsApp
+                </a>
+              )}
+            </div>
+          )}
+          <Link href="/contact#enquiry" className="t-label mt-4 inline-flex min-h-11 items-center text-bone/80 hover:text-gold">
+            Send an enquiry →
+          </Link>
         </div>
       </div>
 
@@ -153,9 +175,10 @@ export default function Footer({
             <FooterLegal links={legal} />
           </div>
         </div>
-        <p className="mt-4 max-w-4xl text-[11px] leading-relaxed text-mist/75">
-          Listings marked “Demonstration” are illustrative. Map data © OpenStreetMap contributors (ODbL). {IMAGE_CREDIT}. Elevation: AWS Terrain Tiles (SRTM, GMTED, ETOPO1).{" "}
-          <Link href="/map#sources" className="underline underline-offset-2 hover:text-bone">
+        <p className="mt-4 max-w-4xl text-[11px] leading-relaxed text-mist/75">{SITE_DISCLAIMER}</p>
+        <p className="mt-2 max-w-4xl text-[11px] leading-relaxed text-mist/75">
+          Map data © OpenStreetMap contributors (ODbL). {IMAGE_CREDIT}. Elevation: AWS Terrain Tiles (SRTM, GMTED, ETOPO1).{" "}
+          <Link href="/location-intelligence#sources" className="underline underline-offset-2 hover:text-bone">
             Sources
           </Link>
         </p>

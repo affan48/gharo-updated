@@ -1,3 +1,4 @@
+import { serverPublicConfig } from "@/lib/public-config";
 import { requirePage } from "@/lib/admin/auth";
 import { Card, PageHeader } from "@/components/admin/ui";
 import { GoogleStatusPanel, MapSettingsForm } from "@/components/admin/MapSettingsEditors";
@@ -9,12 +10,9 @@ export default async function MapSettingsAdmin() {
   const { db } = await requirePage("map");
   const row = await db.siteSetting.findUnique({ where: { id: "global" } });
   const s = parseSettings(row?.value ?? {});
-  const configured = {
-    maps: !!process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY,
-    embed: !!process.env.NEXT_PUBLIC_GOOGLE_MAPS_EMBED_API_KEY,
-    places: !!process.env.NEXT_PUBLIC_GOOGLE_PLACES_API_KEY,
-    mapId: !!process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID,
-  };
+  // runtime values (never compiled into the build); only presence is shown, never the key itself
+  const cfg = serverPublicConfig();
+  const configured = { maps: !!cfg.mapsKey, embed: !!cfg.embedKey, places: !!cfg.placesKey, mapId: !!cfg.mapId };
   return (
     <>
       <PageHeader title="General Map Settings" description="Map provider, default camera and per-page map behaviour. Saved changes apply to the live site immediately." back={{ href: "/admin/map", label: "Regional Connectivity" }} />

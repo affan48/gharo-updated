@@ -277,19 +277,24 @@ model FooterLink {
 }
 
 model Service {
-  id          String        @id @default(uuid()) @db.Char(36)
-  slug        String        @unique @db.VarChar(191)
-  number      String        @default("") @db.VarChar(8)
-  title       String        @db.VarChar(160)
-  short       String        @default("") @db.VarChar(400)
-  description String        @default("") @db.Text
-  points      Json
-  image       String        @default("") @db.VarChar(1000)
-  position    Int           @default(0)
-  status      PublishStatus @default(published)
-  createdAt   DateTime      @default(now()) @map("created_at") @db.DateTime(3)
-  updatedAt   DateTime      @updatedAt @map("updated_at") @db.DateTime(3)
-  deletedAt   DateTime?     @map("deleted_at") @db.DateTime(3)
+  id           String        @id @default(uuid()) @db.Char(36)
+  slug         String        @unique @db.VarChar(191)
+  number       String        @default("") @db.VarChar(8)
+  title        String        @db.VarChar(160)
+  short        String        @default("") @db.VarChar(400)
+  description  String        @default("") @db.Text
+  points       Json
+  image        String        @default("") @db.VarChar(1000)
+  ctaLabel     String        @default("") @map("cta_label") @db.VarChar(80)
+  ctaHref      String        @default("") @map("cta_href") @db.VarChar(300)
+  videoUrl     String        @default("") @map("video_url") @db.VarChar(1000)
+  videoPoster  String        @default("") @map("video_poster") @db.VarChar(1000)
+  videoCaption String        @default("") @map("video_caption") @db.VarChar(300)
+  position     Int           @default(0)
+  status       PublishStatus @default(published)
+  createdAt    DateTime      @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt    DateTime      @updatedAt @map("updated_at") @db.DateTime(3)
+  deletedAt    DateTime?     @map("deleted_at") @db.DateTime(3)
 
   @@index([status, position])
   @@map("services")
@@ -723,6 +728,12 @@ model Enquiry {
   phone              String              @db.VarChar(30)
   type               String              @db.VarChar(40)
   propertyRef        String              @default("") @map("property_ref") @db.VarChar(200)
+  // overseas / detailed enquiry fields (all optional)
+  country            String              @default("") @db.VarChar(80)
+  purpose            String              @default("") @db.VarChar(40)
+  preferredLocation  String              @default("") @map("preferred_location") @db.VarChar(120)
+  landCategory       String              @default("") @map("land_category") @db.VarChar(40)
+  preferredTime      String              @default("") @map("preferred_time") @db.VarChar(120)
   message            String              @db.Text
   status             String              @default("new") @db.VarChar(32)
   isRead             Boolean             @default(false) @map("is_read")
@@ -740,6 +751,8 @@ model Enquiry {
   @@index([status, createdAt])
   @@index([type])
   @@index([isRead])
+  @@index([country])
+  @@index([purpose])
   @@map("enquiries")
 }
 

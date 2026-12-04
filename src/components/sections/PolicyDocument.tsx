@@ -53,19 +53,22 @@ export default function PolicyDocument({ content: c, ctx = {} }: { content: Sect
           <aside aria-label="Contact details" className="mt-12 border-t hairline pt-8 text-sm">
             <p className="t-label mb-4 text-gold">Contact</p>
             <ul className="grid gap-2 text-bone/85 sm:grid-cols-2">
-              <li>
-                <a href={tel(ctx.contact.phone)} className="underline-offset-4 hover:text-gold hover:underline">
-                  {ctx.contact.phone}
-                </a>
-              </li>
-              <li>
-                <a href={`mailto:${ctx.contact.email}`} className="break-all underline-offset-4 hover:text-gold hover:underline">
-                  {ctx.contact.email}
-                </a>
-              </li>
-              <li className="text-mist sm:col-span-2">{ctx.contact.address}</li>
+              {ctx.contact.phone && (
+                <li>
+                  <a href={tel(ctx.contact.phone)} className="underline-offset-4 hover:text-gold hover:underline">
+                    {ctx.contact.phone}
+                  </a>
+                </li>
+              )}
+              {ctx.contact.email && (
+                <li>
+                  <a href={`mailto:${ctx.contact.email}`} className="break-all underline-offset-4 hover:text-gold hover:underline">
+                    {ctx.contact.email}
+                  </a>
+                </li>
+              )}
+              {ctx.contact.address && <li className="text-mist sm:col-span-2">{ctx.contact.addressLabel ? `${ctx.contact.addressLabel}: ` : ""}{ctx.contact.address}</li>}
             </ul>
-            {ctx.contact.isPlaceholder && <p className="t-coord mt-3 text-mist/70">Placeholder contact details — to be confirmed.</p>}
           </aside>
         )}
         {others.length > 0 && (

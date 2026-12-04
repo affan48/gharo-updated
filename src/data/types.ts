@@ -102,6 +102,7 @@ export interface Rental {
 }
 
 export interface Service {
+  /** display number — derived from the saved order ("01", "02" …) */
   number: string;
   slug: string;
   title: string;
@@ -109,6 +110,11 @@ export interface Service {
   description: string;
   points: string[];
   image: string;
+  ctaLabel?: string;
+  ctaHref?: string;
+  videoUrl?: string;
+  videoPoster?: string;
+  videoCaption?: string;
 }
 
 export interface RoadFeature {

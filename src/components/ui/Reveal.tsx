@@ -6,7 +6,7 @@ import { intro } from "@/lib/assets";
 
 const motionOk = () => typeof document !== "undefined" && document.documentElement.classList.contains("motion-ok");
 
-type Tag = "h1" | "h2" | "h3" | "p" | "div";
+type Tag = "h1" | "h2" | "h3" | "p" | "div" | "li";
 
 /** Headline with masked per-line reveal. Lines are server-rendered text (SEO-safe). */
 export function RevealText({

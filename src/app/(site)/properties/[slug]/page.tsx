@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { whatsappLink } from "@/lib/contact";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import Gallery from "@/components/properties/Gallery";
@@ -77,7 +78,7 @@ export default async function PropertyPage({ params }: { params: Promise<Params>
     .slice(0, 4);
   const related = all.filter((x) => x.slug !== p.slug && (x.category === p.category || x.locationId === p.locationId)).slice(0, 3);
   const enquiry = `Hello ${settings.brand.name}, I would like details on "${p.title}" (${p.slug}).`;
-  const wa = `https://wa.me/${settings.contact.whatsapp}?text=${encodeURIComponent(enquiry)}`;
+  const wa = whatsappLink(settings.contact, enquiry); // "" when no confirmed WhatsApp number is configured
   const jsonLd = !p.isDemo && {
     "@context": "https://schema.org",
     "@type": "Place",
@@ -174,9 +175,11 @@ export default async function PropertyPage({ params }: { params: Promise<Params>
             <MagneticButton href={`/contact?type=site-visit&property=${p.slug}`} variant="outline" className="w-full [&>*]:w-full">
               Schedule Site Visit
             </MagneticButton>
-            <MagneticButton href={wa} external variant="ghost" className="w-full [&>*]:w-full">
-              Enquire on WhatsApp
-            </MagneticButton>
+            {wa && (
+              <MagneticButton href={wa} external variant="ghost" className="w-full [&>*]:w-full">
+                Enquire on WhatsApp
+              </MagneticButton>
+            )}
           </div>
         </aside>
       </section>
@@ -294,9 +297,11 @@ export default async function PropertyPage({ params }: { params: Promise<Params>
             <MagneticButton href={`/contact?type=site-visit&property=${p.slug}`} variant="outline">
               Schedule Site Visit
             </MagneticButton>
-            <MagneticButton href={wa} external variant="ghost">
-              Enquire on WhatsApp
-            </MagneticButton>
+            {wa && (
+              <MagneticButton href={wa} external variant="ghost">
+                Enquire on WhatsApp
+              </MagneticButton>
+            )}
           </div>
         </div>
       </section>

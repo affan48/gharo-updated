@@ -17,6 +17,28 @@ const cta = (two = false): FieldSpec[] => [
   { name: "ctaHref", label: "Primary CTA destination", type: "url", hint: "e.g. /properties or /contact?type=site-visit" },
   ...(two ? [text("cta2Label", "Secondary CTA label"), { name: "cta2Href", label: "Secondary CTA destination", type: "url" } as FieldSpec] : []),
 ];
+const video: FieldSpec[] = [
+  H("video", "Video (optional)", "Upload an MP4/WebM or paste a YouTube / Vimeo link. Nothing is shown until “Show video” is on AND a video is set — no empty players, no autoplay."),
+  { name: "showVideo", label: "Show video", type: "toggle" },
+  media("video", "Video file or link", "video"),
+  media("thumbnail", "Poster image"),
+  text("videoTitle", "Video title (accessibility)"),
+  text("videoCaption", "Caption"),
+];
+const tokensHint = "You can write {established} and {years} — they are filled in from Global Settings (years are calculated automatically).";
+const simpleItems = (label: string, withText: boolean, max = 12, hint?: string): FieldSpec => ({
+  name: "items",
+  label,
+  type: "objectList",
+  itemLabel: "Item",
+  max,
+  hint,
+  fields: [
+    { name: "n", label: "Number / label", type: "text" },
+    { name: "title", label: "Title", type: "text" },
+    ...(withText ? [{ name: "text", label: "Text", type: "textarea", rows: 2 } as FieldSpec] : []),
+  ],
+});
 const presentation: FieldSpec[] = [
   H("presentation", "Presentation"),
   { name: "backgroundColor", label: "Background colour (optional)", type: "color" },
@@ -40,6 +62,20 @@ const items = (withHighlight = false, withImage = true): FieldSpec => ({
     ...(withHighlight ? [{ name: "highlight", label: "Map highlights", type: "stringList", hint: "Location ids (e.g. gharo, dhabeji) or z:industrial / z:port / z:wind" } as FieldSpec] : []),
   ],
 });
+const linkedItems: FieldSpec = {
+  name: "items",
+  label: "Items",
+  type: "objectList",
+  itemLabel: "Item",
+  max: 12,
+  fields: [
+    { name: "n", label: "Number / label / status", type: "text" },
+    { name: "title", label: "Title", type: "text" },
+    { name: "text", label: "Text", type: "textarea", rows: 2 },
+    { name: "href", label: "Source link (optional)", type: "url" },
+    { name: "meta", label: "Source / verification note (optional)", type: "text" },
+  ],
+};
 
 export function sectionFields(type: SectionType): FieldSpec[] {
   switch (type) {
@@ -49,7 +85,7 @@ export function sectionFields(type: SectionType): FieldSpec[] {
         { name: "heroMode", label: "Mode", type: "select", options: [{ value: "3d", label: "Interactive 3D landscape" }, { value: "video", label: "Cinematic background video" }, { value: "image", label: "High-resolution image" }] },
         ...headline,
         area("subheadline", "Supporting text", 2),
-        ...cta(),
+        ...cta(true),
         H("media", "Media", "Also used as the poster/fallback for 3D and video modes."),
         media("backgroundImage", "Background image"),
         media("desktopImage", "Desktop-specific image (optional)"),
@@ -60,23 +96,78 @@ export function sectionFields(type: SectionType): FieldSpec[] {
         { name: "overlayOpacity", label: "Overlay intensity", type: "number", min: 0, max: 1, step: 0.05 },
       ];
     case "intro":
-      return [...headline, area("subheadline", "Supporting text", 3), media("image", "Primary image"), text("imageAlt", "Primary image alt"), media("image2", "Secondary image"), text("image2Alt", "Secondary image alt"), { name: "showCounters", label: "Show measured distance counters", type: "toggle" }, ...presentation];
+      return [
+        ...headline,
+        area("subheadline", "Supporting text", 3, tokensHint),
+        area("description", "Second paragraph", 3, tokensHint),
+        text("statement", "Supporting statement (e.g. Local Experience. Informed Decisions.)"),
+        simpleItems("Credibility points", false, 8, tokensHint),
+        media("image", "Primary image"),
+        text("imageAlt", "Primary image alt"),
+        media("image2", "Secondary image"),
+        text("image2Alt", "Secondary image alt"),
+        { name: "showCounters", label: "Show measured corridor distances", type: "toggle" },
+        ...video,
+      ];
     case "connectivity":
-      return [...headline, ...cta(true), { name: "heading-ch", label: "Chapters", type: "heading", hint: "Chapter titles, facts and cameras are edited in Maps → Regional Connectivity → Connectivity chapters." }];
+      return [...headline, area("subheadline", "Description", 2), ...cta(true), { name: "heading-ch", label: "Chapters", type: "heading", hint: "Chapter titles, facts and cameras are edited in Maps → Regional Connectivity → Connectivity chapters." }];
     case "why":
-      return [text("eyebrow", "Eyebrow text"), items(true), ...presentation];
+      return [text("eyebrow", "Eyebrow text"), items(true), ...cta(), ...presentation];
     case "featured":
       return [...headline, area("description", "Description", 3), { name: "limit", label: "Number of featured properties", type: "number", min: 1, max: 12, step: 1 }, ...cta(), ...presentation];
     case "landExplorer":
       return [...headline, area("description", "Description", 3), { name: "heading-lp", label: "Land project", type: "heading", hint: "The explorer shows the published land project linked to a featured property (Land Cutting Manager)." }];
     case "services":
-      return [...headline, ...cta(), { name: "heading-sv", label: "Services", type: "heading", hint: "Service entries are edited in Services." }];
+      return [...headline, area("description", "Description", 2), ...cta(), { name: "heading-sv", label: "Services", type: "heading", hint: "Service entries are edited in Services." }];
     case "philosophy":
-      return [...headline, area("subheadline", "Supporting text", 3), media("backgroundImage", "Background image"), ...presentation];
+      return [...headline, area("subheadline", "Supporting text", 3), area("description", "Second paragraph", 3), ...cta(), media("backgroundImage", "Background image"), ...presentation];
     case "cta":
-      return [...headline, area("subheadline", "Supporting text", 2), ...cta(true), ...presentation];
+      return [
+        ...headline,
+        area("subheadline", "Supporting text", 2),
+        ...cta(true),
+        text("cta3Label", "Additional link label (e.g. overseas consultation)"),
+        { name: "cta3Href", label: "Additional link destination", type: "url" },
+        ...presentation,
+      ];
+    case "documentation":
+      return [
+        ...headline,
+        area("description", "Description", 3),
+        simpleItems("Service areas", false, 8),
+        area("statement", "Supporting statement (shown under the list)", 2),
+        ...cta(true),
+        area("whatsappMessage", "WhatsApp opening message for the primary CTA", 2, "Used only when a confirmed WhatsApp number is set in Global Settings; otherwise the primary CTA opens the enquiry form (Primary CTA destination)."),
+        ...video,
+      ];
+    case "overseas":
+      return [
+        ...headline,
+        area("subheadline", "Lead sentence", 2),
+        area("description", "Description", 3),
+        simpleItems("Service highlights (drag order with ↑ ↓)", true, 6),
+        media("image", "Supporting image"),
+        text("imageAlt", "Image alt text"),
+        text("statement", "Trust statement", tokensHint),
+        ...cta(true),
+        area("whatsappMessage", "WhatsApp prefilled message", 2, "Shown as a WhatsApp link only when a confirmed number is set in Global Settings."),
+        area("disclaimer", "Disclaimer", 2),
+        ...video,
+      ];
+    case "cards":
+      return [...headline, area("description", "Description", 3), linkedItems, area("statement", "Note under the cards (optional)", 2), ...cta()];
+    case "checklist":
+      return [...headline, area("description", "Description", 2), simpleItems("Checklist items", false, 20), area("statement", "Disclaimer under the checklist", 2)];
+    case "projects":
+      return [
+        ...headline,
+        area("description", "Description", 3),
+        { name: "locationIds", label: "Verified map locations to show", type: "stringList", max: 20, hint: "Location ids from Maps → Regional Connectivity (e.g. dhabeji-sez, port-qasim). Each panel shows that location's status, official source and verification date." },
+        { ...linkedItems, label: "Additional entries without a verified map location" },
+        area("disclaimer", "Disclaimer", 2),
+      ];
     case "pageHero":
-      return [...headline, area("description", "Intro text", 3), text("supporting", "Small caption (e.g. coordinates)"), media("image", "Wide image below the headline (optional)"), text("imageAlt", "Image alt text"), media("backgroundImage", "Full-height background (switches to parallax hero)"), media("mobileImage", "Mobile background (optional)"), ...presentation];
+      return [...headline, area("description", "Intro text", 3), text("ctaLabel", "CTA label (optional)"), { name: "ctaHref", label: "CTA destination", type: "url" }, text("supporting", "Small caption (e.g. coordinates)"), media("image", "Wide image below the headline (optional)"), text("imageAlt", "Image alt text"), media("backgroundImage", "Full-height background (switches to parallax hero)"), media("mobileImage", "Mobile background (optional)"), ...presentation];
     case "policy":
       return [
         text("title", "Page title (shown as the heading)"),

@@ -21,6 +21,17 @@ const hex = (d: string) => z.string().regex(/^#[0-9a-fA-F]{6}$/).catch(d);
 
 /* ------------------------------ Settings ------------------------------ */
 
+/** Confirmed business details (client brief, 2026-12-04). */
+export const OFFICIAL_EMAIL = "admin@gharoproperties.pk";
+export const KARACHI_OFFICE =
+  "Shop No. 9, Plot C-16, Burhani Avenue Road, Jetpur Terrace, near Bohri Jamat Khana, Baloch Colony Flyover, Karachi, Pakistan.";
+/** Placeholder values shipped by earlier releases — treated as "not configured" wherever they still exist. */
+const PLACEHOLDER_PHONES = ["+92 300 0000000"];
+const PLACEHOLDER_WHATSAPP = ["923000000000"];
+const PLACEHOLDER_EMAILS = ["info@example.com"];
+const PLACEHOLDER_HOURS = ["Mon – Sat · 10:00 – 18:00 PKT"];
+const OLD_DEFAULT_OFFICE = { lat: 24.7418, lng: 67.5853 };
+
 export const linkSchema = z.object({ label: s("", 80), href: url("/") });
 
 const MAP_MODES = ["inherit", "hybrid", "satellite", "roadmap", "3d"] as const;
@@ -45,16 +56,31 @@ export const settingsSchema = obj({
       logoAltUrl: url(""),
       mobileLogoUrl: url(""),
       faviconUrl: url(""),
+      /** year the business was established — years of experience are calculated from it, never hard-coded */
+      established: n(2003, 1900, 2100),
     }),
+  /**
+   * Central contact details. Only CONFIRMED values are stored; an empty value means "not configured" and the
+   * matching action (call, WhatsApp, hours, map pin) is hidden everywhere on the site.
+   */
   contact: obj({
-      isPlaceholder: b(true),
-      phone: s("+92 300 0000000", 40),
-      whatsapp: z.string().regex(/^\d{8,15}$/).catch("923000000000"),
-      email: z.string().email().catch("info@example.com"),
-      address: s("Office address to be confirmed — Gharo, District Thatta, Sindh", 240),
-      hours: s("Mon – Sat · 10:00 – 18:00 PKT", 120),
-      officeLng: n(67.5853, -180, 180),
-      officeLat: n(24.7418, -90, 90),
+      /** legacy flag (pre-2026-12); no longer shown — unconfirmed fields are simply left empty */
+      isPlaceholder: b(false),
+      phone: s("", 40),
+      whatsapp: z.union([z.string().regex(/^\d{8,15}$/), z.literal("")]).catch(""),
+      email: z.string().email().catch(OFFICIAL_EMAIL),
+      emailLabel: s("Business & collaboration enquiries", 80),
+      /** notification recipient for website enquiries (used when ENQUIRY_TO_EMAIL is not set on the server) */
+      enquiryEmail: z.union([z.string().email(), z.literal("")]).catch(""),
+      address: s(KARACHI_OFFICE, 240),
+      addressLabel: s("Karachi office", 60),
+      hours: s("", 120),
+      /** office pin — used on maps only when officeCoordsConfirmed is on; otherwise an address-based directions link */
+      officeLng: n(0, -180, 180),
+      officeLat: n(0, -90, 90),
+      officeCoordsConfirmed: b(false),
+      /** default WhatsApp opening message */
+      whatsappMessage: s("Hello Gharo Properties, I would like to enquire about", 300),
     }),
   social: z.array(linkSchema).max(12).catch([]),
   header: obj({
@@ -167,7 +193,24 @@ export const settingsSchema = obj({
 });
 export type SiteSettings = z.output<typeof settingsSchema>;
 export type MapSettings = SiteSettings["maps"];
-export const parseSettings = (raw: unknown): SiteSettings => settingsSchema.parse(raw ?? {});
+/** Parses settings and neutralises placeholder contact values left by earlier releases (never shown publicly). */
+export const parseSettings = (raw: unknown): SiteSettings => {
+  const v = settingsSchema.parse(raw ?? {});
+  const c = v.contact;
+  if (PLACEHOLDER_PHONES.includes(c.phone.trim())) c.phone = "";
+  if (PLACEHOLDER_WHATSAPP.includes(c.whatsapp)) c.whatsapp = "";
+  if (PLACEHOLDER_EMAILS.includes(c.email.trim().toLowerCase())) c.email = OFFICIAL_EMAIL;
+  if (/to be confirmed/i.test(c.address) || !c.address.trim()) c.address = KARACHI_OFFICE;
+  if (PLACEHOLDER_HOURS.includes(c.hours.trim())) c.hours = "";
+  if (c.officeLat === OLD_DEFAULT_OFFICE.lat && c.officeLng === OLD_DEFAULT_OFFICE.lng) {
+    c.officeLat = 0;
+    c.officeLng = 0;
+    c.officeCoordsConfirmed = false;
+  }
+  if (!c.officeLat || !c.officeLng) c.officeCoordsConfirmed = false;
+  c.isPlaceholder = false;
+  return v;
+};
 
 /* ------------------------------ Navigation ------------------------------ */
 
@@ -204,6 +247,11 @@ export const SECTION_TYPES = [
   "mapEmbed",
   "serviceChapters",
   "policy",
+  "documentation",
+  "overseas",
+  "cards",
+  "checklist",
+  "projects",
 ] as const;
 export type SectionType = (typeof SECTION_TYPES)[number];
 
@@ -229,6 +277,11 @@ export const SECTION_TYPE_LABEL: Record<SectionType, string> = {
   mapEmbed: "Interactive map",
   serviceChapters: "Service chapters",
   policy: "Policy / legal document",
+  documentation: "Documentation & transfer assistance",
+  overseas: "Overseas Pakistanis",
+  cards: "Cards / key points",
+  checklist: "Interactive checklist",
+  projects: "Regional projects (verified panels)",
 };
 
 const itemSchema = z.object({
@@ -237,6 +290,9 @@ const itemSchema = z.object({
   text: s("", 600),
   image: url(""),
   highlight: z.array(z.string().max(60)).max(10).catch([]),
+  /** optional link (e.g. official source) and a short status / verification line */
+  href: url(""),
+  meta: s("", 200),
 });
 
 export const sectionContentSchema = obj({
@@ -252,6 +308,20 @@ export const sectionContentSchema = obj({
   ctaHref: url(""),
   cta2Label: s("", 60),
   cta2Href: url(""),
+  cta3Label: s("", 80),
+  cta3Href: url(""),
+  /** supporting / trust statement shown under the main copy */
+  statement: s("", 400),
+  /** short disclaimer shown in small print */
+  disclaimer: s("", 800),
+  /** WhatsApp opening message for this section's WhatsApp CTA (uses the central number; hidden when none is set) */
+  whatsappMessage: s("", 400),
+  /** regional projects: ids of published map locations to show as verified panels */
+  locationIds: z.array(z.string().max(80)).max(20).catch([]),
+  /** optional video (local upload or YouTube/Vimeo link); hidden unless showVideo is on AND a video is set */
+  showVideo: b(false),
+  videoTitle: s("", 160),
+  videoCaption: s("", 300),
   image: url(""),
   imageAlt: s("", 240),
   image2: url(""),

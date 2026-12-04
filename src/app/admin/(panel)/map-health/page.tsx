@@ -1,3 +1,4 @@
+import { serverPublicConfig } from "@/lib/public-config";
 import { requirePage } from "@/lib/admin/auth";
 import { Badge, Card, PageHeader } from "@/components/admin/ui";
 import { RecoverGoogleButton, ThisBrowserHealth } from "@/components/admin/MapSystemEditors";
@@ -34,11 +35,12 @@ export default async function MapHealthAdmin() {
   ]);
   const epoch = parseSettings(settingsRow?.value ?? {}).maps.recoveryEpoch;
   const sum = (g: typeof loads1, p: Provider) => g.find((x) => x.provider === p)?._sum.count ?? 0;
+  const cfg = serverPublicConfig(); // runtime presence only — key values are never shown
   const configured: Record<Provider, boolean | null> = {
-    g2d: !!process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY,
-    g3d: !!process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY,
-    places: !!process.env.NEXT_PUBLIC_GOOGLE_PLACES_API_KEY,
-    embed: !!process.env.NEXT_PUBLIC_GOOGLE_MAPS_EMBED_API_KEY,
+    g2d: !!cfg.mapsKey,
+    g3d: !!cfg.mapsKey,
+    places: !!cfg.placesKey,
+    embed: !!cfg.embedKey,
     mlSat: null,
     mlTerrain: null,
   };

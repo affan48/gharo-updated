@@ -1,7 +1,7 @@
 "use client";
 import { AnimatePresence, motion } from "motion/react";
 import { useId, useState } from "react";
-import { enquirySchema, INQUIRY_TYPES, type InquiryType } from "@/lib/enquiry";
+import { COUNTRY_SUGGESTIONS, enquirySchema, INQUIRY_TYPES, LAND_CATEGORIES, OVERSEAS_PURPOSES, OVERSEAS_TYPE, type InquiryType, type OverseasPurpose } from "@/lib/enquiry";
 import MagneticButton from "@/components/ui/MagneticButton";
 
 type Status =
@@ -9,11 +9,15 @@ type Status =
   | { kind: "sending" }
   | { kind: "success"; stored: boolean; notification: string }
   | { kind: "error"; message: string; offline?: boolean };
-type Fields = "name" | "email" | "phone" | "type" | "property" | "message" | "consent";
+type Fields = "name" | "email" | "phone" | "type" | "property" | "message" | "consent" | "country" | "purpose" | "preferredLocation" | "landCategory" | "preferredTime";
 type Option = { slug: string; label: string; demo: boolean };
+
+/** types for which location / land-category preferences are useful */
+const WANTS_PREFERENCES: InquiryType[] = [OVERSEAS_TYPE, "land-purchase", "industrial-land", "development-planning"];
 
 export default function EnquiryForm({
   initialType,
+  initialPurpose,
   initialProperty,
   service,
   plot,
@@ -24,11 +28,13 @@ export default function EnquiryForm({
   email,
 }: {
   initialType?: InquiryType;
+  initialPurpose?: OverseasPurpose;
   initialProperty?: string;
   service?: string;
   plot?: string;
   properties: Option[];
   rentals: Option[];
+  /** "" when no confirmed WhatsApp number is configured */
   whatsapp: string;
   phone: string;
   email: string;
@@ -36,25 +42,38 @@ export default function EnquiryForm({
   const uid = useId();
   const [errors, setErrors] = useState<Partial<Record<Fields, string>>>({});
   const [status, setStatus] = useState<Status>({ kind: "idle" });
+  const [type, setType] = useState<string>(initialType ?? "");
+  const overseas = type === OVERSEAS_TYPE;
+  const prefs = WANTS_PREFERENCES.includes(type as InquiryType);
+  // legacy categories are offered only when a link pre-selects them (e.g. /rent → rental enquiry)
+  const types = INQUIRY_TYPES.filter((t) => !("legacy" in t && t.legacy) || t.value === initialType);
   const defaultMessage = plot
     ? `I'm interested in plot ${plot}.`
     : service
       ? `I'm interested in your ${service.replace(/-/g, " ")} service.`
-      : "";
+      : initialPurpose === "virtual-site-visit"
+        ? "I would like to request a virtual site visit."
+        : "";
 
   const onSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = e.currentTarget;
     const fd = new FormData(form);
+    const val = (k: string) => String(fd.get(k) ?? "");
     const data = {
-      name: String(fd.get("name") ?? ""),
-      email: String(fd.get("email") ?? ""),
-      phone: String(fd.get("phone") ?? ""),
-      type: String(fd.get("type") ?? ""),
-      property: String(fd.get("property") ?? "") + (plot ? ` · plot ${plot}` : ""),
-      message: String(fd.get("message") ?? ""),
+      name: val("name"),
+      email: val("email"),
+      phone: val("phone"),
+      type: val("type"),
+      property: val("property") + (plot ? ` · plot ${plot}` : ""),
+      country: overseas ? val("country") : "",
+      purpose: overseas ? val("purpose") : "",
+      preferredLocation: prefs ? val("preferredLocation") : "",
+      landCategory: prefs ? val("landCategory") : "",
+      preferredTime: overseas ? val("preferredTime") : "",
+      message: val("message"),
       consent: fd.get("consent") === "on",
-      company: String(fd.get("company") ?? ""),
+      company: val("company"),
     };
     const parsed = enquirySchema.safeParse(data);
     if (!parsed.success) {
@@ -72,9 +91,11 @@ export default function EnquiryForm({
     try {
       const res = await fetch("/api/enquiry", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...data, sourcePath: window.location.pathname + window.location.search }) });
       const json = (await res.json().catch(() => ({}))) as { ok?: boolean; message?: string; code?: string; stored?: boolean; notification?: string; fieldErrors?: Record<string, string> };
-      if (res.ok && json.ok) {
+      // confirmation is shown ONLY after the server reports the enquiry stored (or emailed)
+      if (res.ok && json.ok && (json.stored || json.notification === "sent")) {
         setStatus({ kind: "success", stored: !!json.stored, notification: json.notification ?? "" });
         form.reset();
+        setType("");
         return;
       }
       if (json.fieldErrors) setErrors(json.fieldErrors as Partial<Record<Fields, string>>);
@@ -94,7 +115,7 @@ export default function EnquiryForm({
 
   if (status.kind === "success") {
     return (
-      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="border hairline p-8 md:p-10" role="status">
+      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="border hairline p-8 md:p-10" role="status" data-enquiry-success>
         <p className="t-label text-gold">Enquiry received</p>
         <p className="t-sub mt-4">Thank you. Our team will be in touch shortly.</p>
         <p className="mt-4 text-xs text-mist">
@@ -110,7 +131,7 @@ export default function EnquiryForm({
 
   const input = "field text-[16px] md:text-base"; // 16px avoids iOS zoom-on-focus
   return (
-    <form onSubmit={onSubmit} noValidate className="grid grid-cols-1 gap-x-10 gap-y-7 md:grid-cols-2 md:gap-y-8" aria-describedby={`${uid}-note`}>
+    <form onSubmit={onSubmit} noValidate className="grid grid-cols-1 gap-x-10 gap-y-7 md:grid-cols-2 md:gap-y-8" aria-describedby={`${uid}-note`} data-enquiry-form>
       <div>
         <label htmlFor={`${uid}-name`} className="t-label text-mist">Full name *</label>
         <input id={`${uid}-name`} name="name" autoComplete="name" className={input} {...a11y("name")} />
@@ -122,20 +143,70 @@ export default function EnquiryForm({
         {err("email")}
       </div>
       <div>
-        <label htmlFor={`${uid}-phone`} className="t-label text-mist">Phone number *</label>
-        <input id={`${uid}-phone`} name="phone" type="tel" autoComplete="tel" inputMode="tel" placeholder="+92 …" className={input} {...a11y("phone")} />
+        <label htmlFor={`${uid}-phone`} className="t-label text-mist">{overseas ? "International phone / WhatsApp *" : "Phone number *"}</label>
+        <input id={`${uid}-phone`} name="phone" type="tel" autoComplete="tel" inputMode="tel" placeholder={overseas ? "+971 …, +44 …" : "+92 …"} className={input} {...a11y("phone")} />
         {err("phone")}
       </div>
       <div>
-        <label htmlFor={`${uid}-type`} className="t-label text-mist">Inquiry type *</label>
-        <select id={`${uid}-type`} name="type" defaultValue={initialType ?? ""} className={input} {...a11y("type")}>
+        <label htmlFor={`${uid}-type`} className="t-label text-mist">Enquiry type *</label>
+        <select id={`${uid}-type`} name="type" value={type} onChange={(e) => setType(e.target.value)} className={input} {...a11y("type")}>
           <option value="" disabled>Select…</option>
-          {INQUIRY_TYPES.map((t) => (
+          {types.map((t) => (
             <option key={t.value} value={t.value}>{t.label}</option>
           ))}
         </select>
         {err("type")}
       </div>
+
+      {overseas && (
+        <fieldset className="contents" aria-label="Overseas consultation details" data-overseas-fields>
+          <div>
+            <label htmlFor={`${uid}-country`} className="t-label text-mist">Country of residence *</label>
+            <input id={`${uid}-country`} name="country" list={`${uid}-countries`} autoComplete="country-name" className={input} {...a11y("country")} />
+            <datalist id={`${uid}-countries`}>
+              {COUNTRY_SUGGESTIONS.map((c) => (
+                <option key={c} value={c} />
+              ))}
+            </datalist>
+            {err("country")}
+          </div>
+          <div>
+            <label htmlFor={`${uid}-purpose`} className="t-label text-mist">Enquiry purpose *</label>
+            <select id={`${uid}-purpose`} name="purpose" defaultValue={initialPurpose ?? ""} className={input} {...a11y("purpose")}>
+              <option value="" disabled>Select…</option>
+              {OVERSEAS_PURPOSES.map((p) => (
+                <option key={p.value} value={p.value}>{p.label}</option>
+              ))}
+            </select>
+            {err("purpose")}
+          </div>
+          <div className="md:col-span-2">
+            <label htmlFor={`${uid}-time`} className="t-label text-mist">Preferred consultation time / timezone</label>
+            <input id={`${uid}-time`} name="preferredTime" placeholder="e.g. weekday evenings, GMT+4" className={input} {...a11y("preferredTime")} />
+            {err("preferredTime")}
+          </div>
+        </fieldset>
+      )}
+
+      {prefs && (
+        <>
+          <div>
+            <label htmlFor={`${uid}-loc`} className="t-label text-mist">Preferred property location</label>
+            <input id={`${uid}-loc`} name="preferredLocation" placeholder="e.g. Gharo, Dhabeji, Thatta" className={input} {...a11y("preferredLocation")} />
+            {err("preferredLocation")}
+          </div>
+          <div>
+            <label htmlFor={`${uid}-cat`} className="t-label text-mist">Preferred land category</label>
+            <select id={`${uid}-cat`} name="landCategory" defaultValue="" className={input} {...a11y("landCategory")}>
+              <option value="">Any / not sure</option>
+              {LAND_CATEGORIES.map((c) => (
+                <option key={c.value} value={c.value}>{c.label}</option>
+              ))}
+            </select>
+          </div>
+        </>
+      )}
+
       <div className="md:col-span-2">
         <label htmlFor={`${uid}-property`} className="t-label text-mist">Property interest{plot ? ` · plot ${plot}` : ""}</label>
         <select id={`${uid}-property`} name="property" defaultValue={initialProperty ?? ""} className={input} {...a11y("property")}>
@@ -160,6 +231,7 @@ export default function EnquiryForm({
         <label htmlFor={`${uid}-message`} className="t-label text-mist">Message *</label>
         <textarea id={`${uid}-message`} name="message" rows={5} defaultValue={defaultMessage} className={`${input} resize-none`} {...a11y("message")} />
         {err("message")}
+        {overseas && <p className="mt-2 text-xs text-mist">Please do not send passport, CNIC or ownership documents through this form — we will tell you what is needed and how to share it securely.</p>}
       </div>
       <div className="hidden" aria-hidden>
         <label>
@@ -185,9 +257,9 @@ export default function EnquiryForm({
             <p className="text-bone">{status.message}</p>
             {status.offline && (
               <div className="mt-4 flex flex-wrap gap-4 text-mist">
-                <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="text-gold underline underline-offset-4">WhatsApp us</a>
-                <a href={`tel:${phone.replace(/[^+0-9]/g, "")}`} className="underline underline-offset-4 hover:text-bone">{phone}</a>
-                <a href={`mailto:${email}`} className="underline underline-offset-4 hover:text-bone">{email}</a>
+                {whatsapp && <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="text-gold underline underline-offset-4">WhatsApp us</a>}
+                {phone && <a href={`tel:${phone.replace(/[^+0-9]/g, "")}`} className="underline underline-offset-4 hover:text-bone">{phone}</a>}
+                {email && <a href={`mailto:${email}`} className="underline underline-offset-4 hover:text-bone">{email}</a>}
               </div>
             )}
           </motion.div>

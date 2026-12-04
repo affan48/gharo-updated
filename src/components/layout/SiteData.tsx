@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect } from "react";
 import { syncRecoveryEpoch } from "@/lib/maps/health";
 import type { Chapter, NavItem, SiteSettings } from "@/lib/content/schema";
 import type { GeoLocation } from "@/data/types";
+import { whatsappLink } from "@/lib/contact";
 
 export interface SiteData {
   settings: SiteSettings;
@@ -32,11 +33,12 @@ export function usePrimaryLocation() {
   return locations.find((l) => l.id === settings.map.primaryLocationId) ?? locations.find((l) => l.isBrand) ?? locations[0];
 }
 
-export function whatsappHref(settings: SiteSettings, text = "Hello Gharo Properties, I would like to enquire about") {
-  return `https://wa.me/${settings.contact.whatsapp}?text=${encodeURIComponent(text)}`;
+/** WhatsApp link from the central settings, or "" when no confirmed number is configured. */
+export function whatsappHref(settings: SiteSettings, text?: string) {
+  return whatsappLink(settings.contact, text);
 }
 
-export const telHref = (phone: string) => `tel:${phone.replace(/[^+0-9]/g, "")}`;
+export const telHref = (phone: string) => (phone.trim() ? `tel:${phone.replace(/[^+0-9]/g, "")}` : "");
 
 /** Multiplier for pinned/scroll-storytelling distances (Admin → Animation Settings). */
 export function usePinnedScale(mobile: boolean) {

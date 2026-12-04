@@ -41,6 +41,11 @@ export function PageHeroBlock({ content: c, n, children }: { content: SectionCon
           <Eyebrow n={n}>{c.eyebrow}</Eyebrow>
           <RevealText as="h1" waitForIntro className="t-hero mt-8 md:mt-10" stagger={0.13} lines={lines} />
           {c.description && <p className="mt-6 max-w-lg text-mist">{c.description}</p>}
+          {c.ctaLabel && (
+            <MagneticButton href={c.ctaHref || "/contact"} variant="outline" className="mt-8">
+              {c.ctaLabel}
+            </MagneticButton>
+          )}
         </div>
       </section>
     );
@@ -58,6 +63,13 @@ export function PageHeroBlock({ content: c, n, children }: { content: SectionCon
           {c.description && (
             <Reveal delay={0.4}>
               <p className="text-mist">{c.description}</p>
+            </Reveal>
+          )}
+          {c.ctaLabel && (
+            <Reveal delay={0.5}>
+              <MagneticButton href={c.ctaHref || "/contact"} variant="outline">
+                {c.ctaLabel}
+              </MagneticButton>
             </Reveal>
           )}
           {children}

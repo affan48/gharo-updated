@@ -1,3 +1,6 @@
+// rendered per request: always uses the runtime SITE_URL and current published content
+export const dynamic = "force-dynamic";
+
 import type { MetadataRoute } from "next";
 import { SITE_URL } from "@/lib/seo";
 
