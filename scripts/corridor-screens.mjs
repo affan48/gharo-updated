@@ -58,7 +58,7 @@ for (const mobile of [false, true]) {
     const y = sec.top + Math.round((span * i) / (stages - 1));
     await p.evaluate((v) => window.scrollTo(0, v), y);
     await p.waitForTimeout(i === 0 && pass === "fwd" ? 2500 : 3800);
-    const info = await p.evaluate(() => {
+    const measure = () => p.evaluate(() => {
       const vw = document.documentElement.clientWidth;
       const labels = [...document.querySelectorAll("#connectivity [data-loc-label]")]
         .filter((el) => parseFloat(getComputedStyle(el).opacity) > 0.9 && el.getBoundingClientRect().width > 0)
@@ -76,6 +76,12 @@ for (const mobile of [false, true]) {
       const title = document.querySelector("#connectivity h3")?.textContent ?? "";
       return { labels: labels.map((l) => l.id), clipped, overlaps, title, overflowX: document.documentElement.scrollWidth > vw + 1 };
     });
+    // labels cross-fade (0.5 s) while the camera settles: report only what persists across two samples 1.2 s apart
+    const first = await measure();
+    await p.waitForTimeout(1200);
+    const info = await measure();
+    info.overlaps = info.overlaps.filter((o) => first.overlaps.includes(o));
+    info.clipped = info.clipped.filter((c) => first.clipped.includes(c));
     const name = `${PREFIX}${tag}-${pass}-${String(i).padStart(2, "0")}`;
     if (pass === "fwd") await p.screenshot({ path: `${OUT}/${name}.png`, timeout: 120000 }).catch((e) => errors.push(`shot ${name}: ${e.message.slice(0, 80)}`));
     run.frames.push({ i, pass, ...info });
@@ -85,6 +91,35 @@ for (const mobile of [false, true]) {
   };
   for (let i = 0; i < stages; i++) await capture(i, "fwd");
   for (let i = stages - 2; i >= 0; i -= 2) await capture(i, "rev");
+  // interactive explorer: overview + the information panels of the two industrial projects
+  await capture(stages - 1, "fwd-final");
+  const btn = p.locator("#connectivity button:has-text('Interactive map')").first();
+  if (await btn.isVisible().catch(() => false)) {
+    await btn.click();
+    await p.waitForTimeout(5000);
+    await p.screenshot({ path: `${OUT}/${PREFIX}${tag}-interactive-overview.png`, timeout: 120000 });
+    for (const id of ["dhabeji-sez", "byd-plant"]) {
+      const lab = p.locator(`[data-loc-label="${id}"]`);
+      const shown = await lab.evaluate((el) => parseFloat(getComputedStyle(el).opacity) > 0.9).catch(() => false);
+      if (!shown) {
+        console.log(`  (interactive: ${id} label not shown at this zoom — skipped)`);
+        continue;
+      }
+      await lab.click({ force: true });
+      await p.waitForTimeout(3500);
+      await p.screenshot({ path: `${OUT}/${PREFIX}${tag}-interactive-${id}.png`, timeout: 120000 });
+      const panel = await p.locator("body").innerText();
+      if (!panel.includes(id === "byd-plant" ? "BYD" : "Dhabeji Special Economic Zone")) fail.push(`${tag}: ${id} information panel did not open`);
+      await p.keyboard.press("Escape").catch(() => {});
+      await p.waitForTimeout(400);
+      if (!(await btn.isVisible().catch(() => false))) {
+        // Escape exits interactive mode entirely; re-enter for the next location
+      } else {
+        await btn.click();
+        await p.waitForTimeout(4000);
+      }
+    }
+  }
   run.googleHits = googleHits;
   if (googleHits) fail.push(`${tag}: ${googleHits} Google request(s) attempted on the homepage`);
   if (errors.length) fail.push(...errors.map((e) => `${tag}: ${e}`));

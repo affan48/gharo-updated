@@ -1,12 +1,13 @@
-# Final acceptance report — Gharo Properties (final content release)
+# Final acceptance report — Gharo Properties (final content release + regional map update)
 
-Date: 2026-12-04 · Domain: https://gharoproperties.pk · **Local only**: nothing has been pushed to GitHub, the remote is unchanged, and nothing is deployed (no Vercel, no cPanel). No DNS, Google Cloud billing or quota changes.
+Date: 2026-12-04, updated 2026-12-09 for the regional map update (§V7) · Domain: https://gharoproperties.pk · **Local only**: nothing has been pushed to GitHub, the remote is unchanged, and nothing is deployed (no Vercel, no cPanel). No DNS, Google Cloud billing or quota changes.
 
 **Companion documents:**
 - [CONTENT-UPDATE-REPORT.md](CONTENT-UPDATE-REPORT.md): content mapping and verification of regional facts.
 - [HOSTING-OPTIMISATION-REPORT.md](HOSTING-OPTIMISATION-REPORT.md): deployment strategy and measurements.
 - [CPANEL-DEPLOYMENT.md](CPANEL-DEPLOYMENT.md): 30-step guide for a fresh install, plus the update path.
 - [ADMIN-GUIDE.md](ADMIN-GUIDE.md).
+- [REGIONAL-MAP-UPDATE-REPORT.md](REGIONAL-MAP-UPDATE-REPORT.md): the 2026-12-09 map update (five locations, sources, tests).
 
 **Status:** ready for manual cPanel deployment. There are no critical blockers. The client inputs in §V5 can be added after launch in the admin panel.
 
@@ -63,7 +64,7 @@ All changes persist in MySQL and appear without a rebuild (verified).
 | Feature | Status |
 | --- | --- |
 | Cinematic hero (Three.js terrain, roads, traffic) | Working; unchanged |
-| Regional Connectivity Map | Working: 9 chapters, cameras, legend, info panels; reverse scrolling verified in the previous release |
+| Regional Connectivity Map | Working: 9 chapters, cameras, legend, info panels; forward and reverse scrolling re-verified on desktop and mobile in the 2026-12-09 update (§V7) |
 | CPEC chapter (09) | Working, with the new copy; verified layers only, nothing invented |
 | Interactive Land Explorer | Working: database coordinates, markers and clustering, boundaries, filters, panels, fly-to, region reset, modes, empty state |
 | Google Maps fallback | Working: per-provider circuit breaker, MapLibre fallback, no flicker or repeated requests (map-health suite 23/23, mocked). Live Google rendering is **not verified** (see §V3) |
@@ -109,7 +110,7 @@ Production builds (Webpack) were tested with Google requests blocked or unauthor
 | Node.js | 22.x recommended (20.19+, 22.12+ or 24+) |
 | Database | MariaDB 10.6+ / MySQL 8.0+ (tested on MariaDB 10.11) |
 | Strategy | **Prebuilt runtime package**: production-only `npm install` on the server, no build |
-| ZIP size | ≈ 8.2 MB (exact size and SHA-256 in `deploy/gharo-properties-cpanel-final.zip.sha256` and the release notes) |
+| ZIP size | ≈ 8–9 MB (exact size and SHA-256 in `deploy/gharo-properties-cpanel-final.zip.sha256` and the release notes) |
 | Uncompressed package | 28 MB |
 | Installed dependencies | 943 MB (measured, production mode) |
 | Installed runtime footprint | ≈ 0.97 GB |
@@ -135,7 +136,8 @@ Production builds (Webpack) were tested with Google requests blocked or unauthor
 | Social media links | Not supplied (none shown) |
 | SMTP | Not configured. Enquiries are stored in MySQL and shown in the admin; email delivery is unverified |
 | Google Maps production keys | New keys restricted to gharoproperties.pk are required; the development keys must be rotated |
-| BYD plant details | Shown only as "reported, not independently verified" |
+| BYD plant site | Exact site and access road not published. Shown as an **indicative** marker at Gharo (STZA: 73.4 acres, under construction; production targeted, not confirmed). Enter the coordinates in Admin once published |
+| Dhabeji SEZ boundary | Not published in georeferenced form. Indicative marker + 1,530-acre indicative circle (legend: "not a boundary") |
 | Legal approval | The four policy pages, the investment disclaimer and the site disclaimers need professional legal review. The policy pages still display "draft pending legal review" |
 
 ## V6. Final deployment files
@@ -144,11 +146,28 @@ Production builds (Webpack) were tested with Google requests blocked or unauthor
 | --- | --- |
 | Deployment ZIP | `C:\Users\Brandimg2go\Desktop\ghari new\deploy\gharo-properties-cpanel-final.zip` |
 | Checksum | `deploy\gharo-properties-cpanel-final.zip.sha256` |
-| Previous verified release (rollback) | `deploy\previous\gharo-properties-cpanel-final-20261203.zip` (+ `.sha256`) |
+| Previous verified release (rollback) | `deploy\previous\gharo-properties-cpanel-final-20261204.zip` (+ `.sha256`, SHA-256 52df0089…242f); older: `deploy\previous\gharo-properties-cpanel-final-20261203.zip` |
 | Fresh-install SQL | `database/gharo-properties.sql` (inside the ZIP and the project) |
-| Upgrade SQL | `database/upgrades/` (only the newest file carries content) |
+| Upgrade SQL | `database/upgrades/` — migration files (only the newest carries content) + the content-only `20261209120000_regional_map_content.sql` (regional map update) |
 | Deployment guide | `CPANEL-DEPLOYMENT.md` |
 | Admin guide | `ADMIN-GUIDE.md` |
 | Final acceptance report | `FINAL-ACCEPTANCE-REPORT.md` |
-| Screenshots | `deploy\screenshots\final\` (MapLibre-labelled captures show the fallback, not live Google) |
-| Local database backup taken before the content upgrade | `deploy\backups\gharodev-before-final-content-20261204-2105.sql` (local only; not in the ZIP) |
+| Screenshots | `deploy\screenshots\final\` (MapLibre-labelled captures show the fallback, not live Google); regional map update: `deploy\screenshots\regional\` |
+| Local database backups (local only; not in the ZIP) | `deploy\backups\gharodev-before-final-content-20261204-2105.sql`, `deploy\backups\gharodev-before-regional-map-20261209.sql` |
+
+## V7. Regional map update (2026-12-09)
+
+Details, sources and the full test table: [REGIONAL-MAP-UPDATE-REPORT.md](REGIONAL-MAP-UPDATE-REPORT.md).
+
+- **New map locations (verified coordinates):** Café Imran (OSM), Big Tree Farmhouse and Arabian Sea Country Club (supplied Google Maps links, cross-checked with OSM).
+- **Indicative locations:** the BYD – Mega Motor NEV plant (site unpublished) and the existing Dhabeji SEZ record (boundary unpublished). No coordinates, boundaries or roads were invented.
+- **Road:** the existing N-5 Dhabeji – Gharo stretch (full-resolution OSM, 11.28 km) is drawn on in the Industrial and CPEC chapters.
+- **Cinematic map:** readable, non-overlapping labels; markers for all 28 published locations; an overview chapter; mobile framing kept on the satellite terrain. Same Three.js architecture, nine chapters, no Google requests.
+- **Database:**
+  - Install SQL regenerated.
+  - Content-only, non-destructive upgrade: `database/upgrades/20261209120000_regional_map_content.sql`.
+  - Chapters change only while they still hold the previous default; tested with simulated admin edits.
+- **Tests:**
+  - Regional map suite 51/51 on the production build.
+  - Corridor captures, desktop and mobile, forward and reverse: no issues.
+  - Final content 65/65 · integration 67/67 · admin 45/45 · map health 23/23 · smoke pass · TypeScript, ESLint and build pass.

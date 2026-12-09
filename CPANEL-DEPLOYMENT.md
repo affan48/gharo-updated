@@ -119,7 +119,7 @@ App page → **Start App** (or **Restart**). Logs: `gharo-app/stderr.log` (File 
 
 ### 24. Verify the public website
 - The seven pages load: `/`, `/why-gharo`, `/properties`, `/location-intelligence`, `/investment-insights`, `/services`, `/contact`; `/about` and `/map` redirect to Why Gharo? / Location Intelligence.
-- Homepage: cinematic hero, Regional Connectivity map chapters 01–09 (09 = CPEC), Documentation section, Selected Opportunities (“New land opportunities coming soon” until listings exist), Interactive Land Explorer, services, Overseas section, footer with *Established 2003*.
+- Homepage: cinematic hero, Regional Connectivity map chapters 01–09 (09 = CPEC; 04 and 09 show the Dhabeji SEZ and BYD plant markers labelled "indicative" and draw the N-5 Dhabeji – Gharo link; 07 labels the whole region), Documentation section, Selected Opportunities (“New land opportunities coming soon” until listings exist), Interactive Land Explorer, services, Overseas section, footer with *Established 2003*.
 - Footer policy links; `/sitemap.xml` lists `https://gharoproperties.pk/…`; `/robots.txt` disallows `/admin`.
 
 ### 25. Verify the admin panel
@@ -151,7 +151,8 @@ DNS, email and SSL were never changed.
 
 1. Back up: phpMyAdmin → **Export** the database; download `gharo-uploads`.
 2. phpMyAdmin → run `SELECT migration_name FROM _prisma_migrations;` — note which migrations exist.
-3. Import, **oldest first**, every file in `database/upgrades/` whose name is **not** in that list. Only the newest file (`20261204120000_final_content.sql`) contains content: it adds the new pages/sections, the enquiry and service fields, and applies the **guarded content upgrade** — each text is updated only while it still equals the previous release's default, so anything an administrator edited is kept. Placeholder contact values are replaced by the confirmed details or left empty.
+3. Import, **oldest first**, every file in `database/upgrades/` whose name is **not** in that list. The newest migration file (`20261204120000_final_content.sql`) contains content: it adds the new pages/sections, the enquiry and service fields, and applies the **guarded content upgrade** — each text is updated only while it still equals the previous release's default, so anything an administrator edited is kept. Placeholder contact values are replaced by the confirmed details or left empty.
+3b. **Then import `database/upgrades/20261209120000_regional_map_content.sql`** (regional map update — content only, no schema change, safe to import more than once; it is not listed in `_prisma_migrations`). It adds Café Imran, Big Tree Farmhouse, the Arabian Sea Country Club and the BYD – Mega Motor NEV plant (indicative) as map locations, the existing N-5 Dhabeji – Gharo route, and the chapter updates. Chapters you edited in the admin are left as they are; nothing is deleted or overwritten.
 4. Stop the app → upload the new ZIP to `gharo-app` → **Extract** (overwrite). Your environment variables and `gharo-uploads` are kept.
 5. **Run NPM Install** → **Restart**.
 6. Check the site (step 24) and the admin (step 25).

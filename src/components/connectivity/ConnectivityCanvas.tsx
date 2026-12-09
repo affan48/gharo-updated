@@ -265,7 +265,7 @@ function DistanceChips({ region, visible, portal }: { region: RegionData; visibl
     <>
       {chips.map((c) => (
         <Html key={c.key} position={c.p} center portal={portal} zIndexRange={[20, 0]} style={{ pointerEvents: "none", opacity: visible ? 1 : 0, transition: "opacity .6s" }}>
-          <span className="whitespace-nowrap rounded-full border border-gold/40 bg-ink/85 px-2 py-0.5 font-mono text-[9px] tracking-[0.08em] text-gold">≈ {c.km} km</span>
+          <span data-corridor-chip className="whitespace-nowrap rounded-full border border-gold/40 bg-ink/85 px-2 py-0.5 font-mono text-[9px] tracking-[0.08em] text-gold">≈ {c.km} km</span>
         </Html>
       ))}
     </>
@@ -392,7 +392,7 @@ function Markers({
       .filter((l) => isFull(l.id))
       .map((l) => ({ l, rank: l.id === primaryId ? -3 : l.id === selected ? -2 : l.id === focus ? -1 : listedSet.has(l.id) || interactive ? (l.priority ?? 5) : 20 + (l.priority ?? 5) }))
       .sort((a, b) => a.rank - b.rank);
-    // markers first: labels must not cover another visible marker
+    // markers first: labels must not cover another visible marker (small context dots sit in a lower layer instead)
     const pts: Record<string, [number, number]> = {};
     for (const { l } of order) {
       tmp.copy(l.p).project(cam);
@@ -438,6 +438,13 @@ function Markers({
         break;
       }
     }
+    // distance chips give way to labels and to UI panels (information card, chapter panel, legend)
+    const labelBoxes = placed.filter((o) => o.id === "" || (shown[o.id] && o.b[2] - o.b[0] > 20)).map((o) => o.b);
+    document.querySelectorAll<HTMLElement>("[data-corridor-chip]").forEach((el) => {
+      const r = el.getBoundingClientRect();
+      const b: Box = [r.left - hr.left, r.top - hr.top, r.right - hr.left, r.bottom - hr.top];
+      el.style.visibility = labelBoxes.some((o) => hit(b, o)) ? "hidden" : "";
+    });
     for (const l of items) {
       const el = labelEls.current[l.id];
       if (!el) continue;
@@ -471,7 +478,7 @@ function Markers({
         const chip = chipFor(l, mobile);
         const strong = isPrimary || l.id === focus || l.id === selected;
         return (
-          <Html key={l.id} position={l.p} center={false} portal={portal} zIndexRange={isPrimary ? [48, 0] : active ? [46, 0] : [40, 0]} style={{ pointerEvents: "none" }}>
+          <Html key={l.id} position={l.p} center={false} portal={portal} zIndexRange={isPrimary ? [60, 56] : active ? [55, 52] : full ? [50, 21] : [12, 0]} style={{ pointerEvents: "none" }}>
             <div className="relative h-0 w-0">
               {active && <span className="gp-ping" aria-hidden />}
               <span className={`absolute left-0 top-0 block -translate-x-1/2 -translate-y-1/2 rounded-full transition-all duration-500 ${d.cls}`} style={d.style} aria-hidden>
@@ -508,7 +515,7 @@ function Markers({
       })}
 
       {/* Floating information card for the primary location */}
-      <Html position={primary.p} portal={portal} zIndexRange={[50, 0]} style={{ pointerEvents: showCard ? "auto" : "none", opacity: showCard ? 1 : 0, transition: "opacity .7s cubic-bezier(.22,1,.36,1)", transform: "translate(18px,-100%)" }}>
+      <Html position={primary.p} portal={portal} zIndexRange={[64, 61]} style={{ pointerEvents: showCard ? "auto" : "none", opacity: showCard ? 1 : 0, transition: "opacity .7s cubic-bezier(.22,1,.36,1)", transform: "translate(18px,-100%)" }}>
         <div data-corridor-obstacle className="w-[260px] border border-gold/30 bg-ink/88 p-4 shadow-[0_20px_60px_rgba(0,0,0,0.35)] backdrop-blur-md">
           <p className="t-label !text-[9px] text-gold">Primary location</p>
           <p className="mt-2 font-display text-2xl font-light tracking-[0.04em] text-bone">{primary.name.toUpperCase()}</p>

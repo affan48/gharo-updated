@@ -50,8 +50,9 @@ Current upgrades (import in this order, skipping any already listed in `_prisma_
 | `20261201181545_property_address.sql` | `properties.address` |
 | `20261202185337_map_system.sql` | map-system columns (locations, routes, zones, chapters, property Map & Location fields), `map_health_events`, chapter 09 and the CPEC content |
 | `20261204120000_final_content.sql` | overseas enquiry fields (country, purpose, preferred location, land category, preferred time), service CTA + video fields, the seven-page structure, Why Gharo? / Investment Insights pages, Documentation and Overseas sections, and the **guarded content upgrade** (copy is replaced only where it still equals the previous default — admin edits are kept; placeholder contact values are replaced by the confirmed details or left empty) |
+| `20261209120000_regional_map_content.sql` | **content only** (no schema change, no migration record — import after the files above; safe to re-import): Café Imran, Big Tree Farmhouse, Arabian Sea Country Club, the BYD – Mega Motor NEV plant (indicative marker), the existing N-5 Dhabeji – Gharo route, and chapter label / route / fact updates (guarded: only chapters still holding the previous default change) |
 
-Only the newest upgrade file contains content; older ones are structure-only, so an installation several releases behind can import them in order. Preview the content changes on a server with Terminal: `npm run content:upgrade` (dry run).
+Only the newest migration upgrade file and the content-only `20261209120000_regional_map_content.sql` contain content; older ones are structure-only, so an installation several releases behind can import them in order (migrations first, then the content file). Preview the content changes on a server with Terminal: `npm run content:upgrade` (dry run).
 
 Upgrade files never add demonstration listings and never overwrite rows edited in the admin.
 
