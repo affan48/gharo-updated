@@ -48,7 +48,8 @@ function Legend({ collapsible, cpec = true }: { collapsible: boolean; cpec?: boo
             </>
           )}
           <li className="flex items-center gap-3"><span className="h-2.5 w-2.5 border border-mist bg-mist/10" /> Industrial / port zone</li>
-          <li className="flex items-center gap-3"><span className="h-2 w-2 rounded-full border border-dashed border-gold" /> In development / approximate</li>
+          <li className="flex items-center gap-3"><span className="h-2.5 w-2.5 rounded-full border border-dashed border-gold" /> In development / indicative position</li>
+          <li className="flex items-center gap-3"><span className="h-3 w-3 rounded-full border border-dashed" style={{ borderColor: "#CDB383", background: "rgba(205,179,131,0.16)" }} /> Indicative project area (not a boundary)</li>
         </ul>
       )}
     </div>
@@ -122,6 +123,8 @@ export default function ConnectivitySection({ content: c, n = "03" }: { content:
   const ch = chapters[chapterIdx];
   const isIntro = stage === 0;
   const final = stage >= keys.length - 1 || reduced;
+  // the closing stage keeps the headline on desktop; on a phone it would sit on top of the map's markers
+  const showHeadline = isIntro || (final && !mobile);
   const lines = headlineLines(c);
   const perStage = (mobile ? 62 : 82) * scale;
   const sel = locations.find((l) => l.id === selected) ?? null;
@@ -168,24 +171,26 @@ export default function ConnectivitySection({ content: c, n = "03" }: { content:
           <>
             {/* Headline (intro) */}
             <div className="pad-x pointer-events-none absolute inset-x-0 top-[calc(var(--nav-h)+3vh)]">
-              <motion.div animate={{ opacity: isIntro || final ? 1 : 0, y: isIntro || final ? 0 : -16 }} transition={{ duration: 0.7 }}>
-                <p className="t-label mb-4 flex items-center gap-3 text-mist">
+              <motion.div animate={{ opacity: showHeadline ? 1 : 0, y: showHeadline ? 0 : -16 }} transition={{ duration: 0.7 }}>
+                <p data-corridor-obstacle className="t-label mb-4 flex w-fit items-center gap-3 text-mist">
                   <span className="text-gold">{n}</span>
                   <span className="h-px w-8 bg-line" /> {c.eyebrow || "The Corridor"}
                 </p>
-                <RevealText
-                  as="h2"
-                  className="t-section max-w-4xl"
-                  lines={lines.map((l, i) => (i >= c.mutedFrom ? <span key={i} className="text-bone/60">{l}</span> : l))}
-                />
-                {c.subheadline && <p className="mt-4 max-w-xl text-sm text-bone/80 md:text-base">{c.subheadline}</p>}
+                <div data-corridor-obstacle className="w-fit max-w-4xl">
+                  <RevealText
+                    as="h2"
+                    className="t-section max-w-4xl"
+                    lines={lines.map((l, i) => (i >= c.mutedFrom ? <span key={i} className="text-bone/60">{l}</span> : l))}
+                  />
+                </div>
+                {c.subheadline && <p data-corridor-obstacle className="mt-4 w-fit max-w-xl text-sm text-bone/80 md:text-base">{c.subheadline}</p>}
               </motion.div>
             </div>
 
             {/* Chapter narration — desktop card / mobile bottom sheet */}
             <div className="pointer-events-none absolute inset-x-0 bottom-0 md:pad-x md:bottom-10">
               <div className="flex items-end justify-between gap-6">
-                <div className="w-full rounded-t-2xl border-t hairline bg-ink/88 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] backdrop-blur-md md:w-auto md:max-w-md md:rounded-none md:border-0 md:border-l md:border-gold/60 md:bg-transparent md:p-0 md:pl-5 md:backdrop-blur-0">
+                <div data-corridor-obstacle className="w-full rounded-t-2xl border-t hairline bg-ink/90 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 backdrop-blur-md md:w-auto md:max-w-md md:rounded-none md:border-0 md:border-l md:border-gold/60 md:bg-transparent md:p-0 md:pl-5 md:backdrop-blur-0">
                   <AnimatePresence mode="wait">
                     <motion.div
                       key={isIntro ? "intro" : ch?.id}
@@ -244,14 +249,14 @@ export default function ConnectivitySection({ content: c, n = "03" }: { content:
                     )}
                   </AnimatePresence>
                 </div>
-                <div className="hidden flex-col items-end gap-4 md:flex">
+                <div data-corridor-obstacle className="hidden flex-col items-end gap-4 md:flex">
                   {rm.legend && <Legend collapsible={false} cpec={rm.cpecLayer} />}
                 </div>
               </div>
             </div>
 
             {/* Chapter ticks (desktop) */}
-            <ol className="pointer-events-none absolute right-[var(--pad)] top-1/2 hidden -translate-y-1/2 flex-col gap-2.5 lg:flex" aria-hidden>
+            <ol data-corridor-obstacle className="pointer-events-none absolute right-[var(--pad)] top-1/2 hidden -translate-y-1/2 flex-col gap-2.5 lg:flex" aria-hidden>
               {chapters.map((x, i) => (
                 <li key={x.id} className="flex items-center justify-end gap-3">
                   <span className={`t-coord transition-colors duration-500 ${i === chapterIdx && !isIntro ? "text-gold" : "text-mist/40"}`}>{num(i)}</span>

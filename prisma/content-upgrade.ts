@@ -1,5 +1,5 @@
 /**
- * Controlled content upgrade for the 2026-12-04 final content release.
+ * Controlled content upgrade for the 2026-12-04 final content release and the 2026-12-09 regional map update.
  *
  * Existing installations keep every administrator edit: each statement changes a value ONLY while it still equals
  * the previous release's shipped default (prisma/content-snapshots/2026-12-03.json). Anything an administrator has
@@ -12,6 +12,7 @@
  * Preview without changing anything:  npm run content:upgrade -- --dry-run
  */
 import prev from "./content-snapshots/2026-12-03.json";
+import prev1204 from "./content-snapshots/2026-12-04.json";
 import { allDefaultSections, defaultChapters, defaultNavigation, defaultSeo, defaultSettings, pageKeyOf } from "../src/lib/content/defaults";
 import { services } from "../src/data/services";
 import { sid } from "./seed-data-ids";
@@ -110,6 +111,26 @@ export function contentUpgradeStatements(): { pre: UpgradeStatement[]; post: Upg
     const old = (prev.chapters as { n: string; text: string; subtitle?: string }[]).find((o) => o.n === c.n);
     if (!old || old.text === c.text) continue;
     post.push({ label: `Chapter ${c.n} "${c.title}": text`, sql: `UPDATE \`connectivity_chapters\` SET \`text\` = ${q(c.text)} WHERE \`id\` = ${q(sid(`chapter:${c.n}`))} AND \`text\` = ${q(old.text)};` });
+  }
+
+  /* ---------------- post: regional map update (2026-12-09) — chapter labels / routes / facts ---------------- */
+  // New locations (Café Imran, Big Tree Farmhouse, Arabian Sea Country Club, BYD plant) and the animated N-5
+  // Dhabeji – Gharo link are inserted by the seed; chapters reference them only while each list still equals the
+  // 2026-12-04 default (set comparison), so chapters edited in the admin are left alone.
+  for (const c of defaultChapters) {
+    const old = (prev1204.chapters as { n: string; labels: string[]; routes?: string[]; facts: string[] }[]).find((o) => o.n === c.n);
+    if (!old) continue;
+    const id = q(sid(`chapter:${c.n}`));
+    for (const field of ["labels", "facts", "routes"] as const) {
+      const before = old[field] ?? [];
+      const now = c[field] ?? [];
+      if (same(before, now)) continue;
+      const guard = before.length === 0 ? `(\`${field}\` IS NULL OR JSON_LENGTH(\`${field}\`) = 0)` : jsonEquals(`\`${field}\``, "$", before, false);
+      post.push({
+        label: `Chapter ${c.n} "${c.title}": ${field}`,
+        sql: `UPDATE \`connectivity_chapters\` SET \`${field}\` = ${now.length || field !== "routes" ? jsonLit(now) : "NULL"} WHERE \`id\` = ${id} AND ${guard};`,
+      });
+    }
   }
 
   /* ---------------- post: services (official five) ---------------- */

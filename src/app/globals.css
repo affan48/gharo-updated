@@ -438,3 +438,8 @@ body {
 .lx-cluster:hover { background: #b9a17c; color: #071321; }
 @keyframes lx-in { from { opacity: 0; transform: translateY(6px) scale(0.6); } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .lx-mk, .lx-cluster { animation: none; } }
+
+/* ------------------------------ Regional Connectivity map: active-location pulse ------------------------------ */
+.gp-ping { position: absolute; left: 0; top: 0; width: 14px; height: 14px; border-radius: 9999px; border: 1.5px solid #d6bd8e; transform: translate(-50%, -50%); animation: gp-ping 1.9s cubic-bezier(0.2, 0.6, 0.3, 1) infinite; pointer-events: none; }
+@keyframes gp-ping { 0% { transform: translate(-50%, -50%) scale(1); opacity: 0.8; } 100% { transform: translate(-50%, -50%) scale(3.1); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .gp-ping { animation: none; opacity: 0.55; transform: translate(-50%, -50%) scale(1.8); } }

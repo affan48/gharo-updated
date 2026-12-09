@@ -1,6 +1,6 @@
 export type InfraStatus = "existing" | "under-construction" | "planned";
 
-export type LocationKind = "city" | "town" | "port" | "industrial" | "energy" | "coastal" | "heritage" | "airport" | "railway" | "highway";
+export type LocationKind = "city" | "town" | "port" | "industrial" | "energy" | "coastal" | "heritage" | "airport" | "railway" | "highway" | "landmark" | "recreation";
 
 export interface SourceRef {
   name: string;

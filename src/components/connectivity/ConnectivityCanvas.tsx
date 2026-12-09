@@ -6,8 +6,8 @@ import * as THREE from "three";
 import { clamp01, pointAt, safeCatmullRom, safeDt, wrap01 } from "@/lib/curve-safe";
 import type { Line2 } from "three-stdlib";
 import CanvasShell from "@/components/three/CanvasShell";
-import { loadRegion, RegionTerrain, type RegionData, type TerrainUniforms } from "@/components/three/region";
-import { corridor } from "@/data/geo";
+import { KM_PER_UNIT, loadRegion, projector, RegionTerrain, type RegionData, type TerrainUniforms } from "@/components/three/region";
+import { corridor, frame } from "@/data/geo";
 import type { GeoLocation } from "@/data/types";
 import type { Keyframe } from "./chapterKeys";
 import { useGeoLayers, type ClientGeoLayers } from "@/components/map/useGeoLayers";
@@ -53,11 +53,32 @@ const isCpecLayer = (c: string) => c === "cpec" || c === "proposed";
 const DEFAULT_OPTS: LayerOptions = { routes: true, zones: true, cpec: true, speed: 1 };
 const NONE: string[] = [];
 
+/** Splits polylines where they leave the terrain frame (small inset), dropping the outside parts. */
+function clipToFrame(lines: [number, number][][]) {
+  const inside = ([lng, lat]: [number, number]) => lng > frame.west + 0.004 && lng < frame.east - 0.004 && lat > frame.south + 0.004 && lat < frame.north - 0.004;
+  const out: [number, number][][] = [];
+  for (const line of lines) {
+    let cur: [number, number][] = [];
+    for (const p of line) {
+      if (inside(p)) cur.push(p);
+      else {
+        if (cur.length > 1) out.push(cur);
+        cur = [];
+      }
+    }
+    if (cur.length > 1) out.push(cur);
+  }
+  return out;
+}
+
 function Roads({ region, layers, active = NONE, interactive = false, opts = DEFAULT_OPTS }: { region: RegionData; layers: ClientGeoLayers; active?: string[]; interactive?: boolean; opts?: LayerOptions }) {
   const sets = useMemo(
     () =>
       layers.routes.map((r) => {
-        const pts = r.lines.filter((l) => l.length > 1).map((l) => l.map(([lng, lat]) => region.toWorld(lng, lat, r.mode === "rail" ? 0.035 : 0.03)));
+        // clip to the terrain frame: a line running past the satellite edge would float over the empty background
+        // animated road highlights (e.g. the N-5 Dhabeji – Gharo link) sit just above the gold corridor line
+        const lift = r.mode === "rail" ? 0.035 : r.animated ? 0.09 : 0.03;
+        const pts = clipToFrame(r.lines).map((l) => l.map(([lng, lat]) => region.toWorld(lng, lat, lift)));
         return { ...r, style: routeStyle(r), pts, segs: pts.map((p) => p.length - 1) };
       }),
     [region, layers]
@@ -253,76 +274,180 @@ function DistanceChips({ region, visible, portal }: { region: RegionData; visibl
 
 /* ------------------------------ markers ------------------------------ */
 
+const AREA_GOLD = "#CDB383";
+const SQM_PER: Record<string, number> = { acres: 4046.8564, hectares: 10000, sq_km: 1e6 };
+
+/** Marker style class for a location's dot (crisp HTML disc with a navy outline). */
+function dotStyle(l: GeoLocation, isPrimary: boolean, full: boolean): { cls: string; style?: React.CSSProperties; indicative: boolean } {
+  const indicative = l.precision === "approximate" || l.status !== "existing";
+  if (isPrimary) return { cls: "h-[15px] w-[15px] bg-gold ring-[3px] ring-ink/75 shadow-[0_0_0_7px_rgba(185,161,124,0.2)]", indicative: false };
+  if (!full) return { cls: "h-[6px] w-[6px] bg-bone/70 ring-1 ring-ink/70", indicative: false };
+  const px = l.markerSize === "sm" ? 9 : l.markerSize === "lg" ? 13 : 11;
+  const highlight = l.category === "cpec" || l.kind === "industrial";
+  const fill = l.markerColor || (highlight ? "#D6BD8E" : "#EFEDE6");
+  if (indicative)
+    return {
+      cls: "rounded-full border-[1.5px] border-dashed bg-ink/60",
+      style: { width: px + 5, height: px + 5, borderColor: highlight ? "#D6BD8E" : "#EFEDE6", boxShadow: "0 0 0 2px rgba(7,19,33,0.55)" },
+      indicative: true,
+    };
+  return { cls: "ring-2 ring-ink/80", style: { width: px, height: px, background: fill, boxShadow: "0 0 0 4px rgba(7,19,33,0.28)" }, indicative: false };
+}
+
+/** Status suffix shown in a label: development status and/or indicative position. */
+function chipFor(l: GeoLocation, mobile: boolean) {
+  const parts: string[] = [];
+  // phones: one short word (the information panel carries the full status)
+  if (mobile && l.precision === "approximate") return "indicative";
+  if (l.status === "planned") parts.push("planned");
+  else if (l.status === "under-construction") parts.push(mobile ? "in dev." : "in development");
+  if (l.precision === "approximate") parts.push("indicative");
+  return parts.join(" · ");
+}
+
+type Box = [number, number, number, number];
+/** Opacity including animated ancestors (a fading headline still has opacity 1 on its children). */
+function effectiveOpacity(el: HTMLElement) {
+  let o = 1;
+  for (let e: HTMLElement | null = el, i = 0; e && i < 6; e = e.parentElement, i++) o *= Number(getComputedStyle(e).opacity);
+  return o;
+}
+const hit = (a: Box, b: Box) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+
 function Markers({
   region,
   locations,
   primaryId,
-  visible,
+  listed,
+  overview,
   focus,
   interactive,
   selected,
   onSelect,
   showCard,
   portal,
+  mobile,
+  maxLabels,
 }: {
   region: RegionData;
   locations: GeoLocation[];
   primaryId: string;
-  visible: string[];
+  /** location ids named by the current chapter */
+  listed: string[];
+  /** regional overview: every location is a label candidate (after the chapter's own) */
+  overview: boolean;
   focus: string;
   interactive: boolean;
   selected: string | null;
   onSelect: (id: string) => void;
   showCard: boolean;
   portal: React.RefObject<HTMLElement>;
+  mobile: boolean;
+  maxLabels: number;
 }) {
   const items = useMemo(() => locations.map((l) => ({ ...l, p: region.toWorld(l.lng, l.lat, 0.05) })), [region, locations]);
-  const dots = useRef<(THREE.Mesh | null)[]>([]);
   const labelEls = useRef<Record<string, HTMLElement | null>>({});
+  const sizes = useRef<Record<string, [number, number]>>({});
   const rings = useRef<THREE.Mesh[]>([]);
   const primary = items.find((i) => i.id === primaryId) ?? items[0];
   const { size } = useThree();
-  const acc = useRef(0);
+  const acc = useRef(1);
+  const listedSet = useMemo(() => new Set(listed), [listed]);
+  const isFull = (id: string) => interactive || overview || listedSet.has(id) || id === primaryId || id === selected;
 
   useFrame((state, dt) => {
     const cam = state.camera;
-    dots.current.forEach((d) => d && d.scale.setScalar(THREE.MathUtils.clamp(d.getWorldPosition(tmp).distanceTo(cam.position) * 0.0055, 0.02, 0.9)));
     const pd = primary.p.distanceTo(cam.position);
     rings.current.forEach((r, i) => {
       if (!r) return;
-      const t = ((state.clock.elapsedTime * 0.45 + i * 0.5) % 1);
+      const t = (state.clock.elapsedTime * 0.45 + i * 0.5) % 1;
       r.scale.setScalar(pd * (0.012 + t * 0.03));
       (r.material as THREE.MeshBasicMaterial).opacity = 0.7 * (1 - t);
     });
 
-    // Label collision pass (throttled): higher priority wins, overlapping labels hide.
+    // Label placement pass (throttled). Highest rank first; each label tries right → left → above → below of its
+    // marker and takes the first slot that stays inside the visible map and clear of other labels, markers and the
+    // UI panels (elements marked data-corridor-obstacle). A label with no free slot stays hidden — never clipped.
     acc.current += safeDt(dt);
-    if (acc.current < 0.12) return;
+    if (acc.current < 0.1) return;
     acc.current = 0;
+    const host = portal.current;
+    if (!host) return;
+    const hr = host.getBoundingClientRect();
+    const W = size.width;
+    const H = size.height;
+    const placed: { b: Box; id: string }[] = [];
+    let top = mobile ? 58 : 72;
+    let bottom = H - 6;
+    document.querySelectorAll<HTMLElement>("[data-corridor-obstacle]").forEach((el) => {
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0 || effectiveOpacity(el) < 0.3) return;
+      const b: Box = [r.left - hr.left - 6, r.top - hr.top - 6, r.right - hr.left + 6, r.bottom - hr.top + 6];
+      // a full-width bottom sheet (mobile) simply lowers the usable area
+      if (b[2] - b[0] > W * 0.8 && b[1] > H * 0.4) bottom = Math.min(bottom, b[1]);
+      else if (b[2] - b[0] > W * 0.8 && b[3] < H * 0.4) top = Math.max(top, b[3]);
+      else placed.push({ b, id: "" });
+    });
     const order = items
-      .filter((l) => interactive || visible.includes(l.id) || l.id === primaryId || l.id === selected)
-      .map((l) => ({ l, rank: l.id === primaryId ? -3 : l.id === selected ? -2 : l.id === focus ? -1 : (l.priority ?? 5) }))
+      .filter((l) => isFull(l.id))
+      .map((l) => ({ l, rank: l.id === primaryId ? -3 : l.id === selected ? -2 : l.id === focus ? -1 : listedSet.has(l.id) || interactive ? (l.priority ?? 5) : 20 + (l.priority ?? 5) }))
       .sort((a, b) => a.rank - b.rank);
-    const placed: [number, number, number, number][] = [];
-    const shown = new Set<string>();
+    // markers first: labels must not cover another visible marker
+    const pts: Record<string, [number, number]> = {};
     for (const { l } of order) {
       tmp.copy(l.p).project(cam);
-      if (tmp.z > 1 || Math.abs(tmp.x) > 1.1 || Math.abs(tmp.y) > 1.1) continue;
-      const x = (tmp.x * 0.5 + 0.5) * size.width + 8;
-      const y = (-tmp.y * 0.5 + 0.5) * size.height - 9;
-      const w = (l.short ?? l.name).length * 6.8 + (l.status !== "existing" ? 70 : 14);
-      const box: [number, number, number, number] = [x, y, x + w, y + 18];
-      if (placed.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
-      placed.push(box);
-      shown.add(l.id);
+      if (tmp.z > 1 || Math.abs(tmp.x) > 1.05 || Math.abs(tmp.y) > 1.05) continue;
+      const x = (tmp.x * 0.5 + 0.5) * W;
+      const y = (-tmp.y * 0.5 + 0.5) * H;
+      pts[l.id] = [x, y];
+      const r = l.id === primaryId ? 9 : 6;
+      placed.push({ b: [x - r, y - r, x + r, y + r], id: l.id });
+    }
+    const shown: Record<string, [number, number]> = {};
+    let count = 0;
+    for (const { l, rank } of order) {
+      const pt = pts[l.id];
+      const el = labelEls.current[l.id];
+      if (!pt || !el) continue;
+      if (rank >= 0 && count >= maxLabels) break;
+      const [x, y] = pt;
+      if (y < top || y > bottom) continue; // marker under the header or the bottom sheet
+      let wh = sizes.current[l.id];
+      if (!wh || wh[0] === 0) wh = sizes.current[l.id] = [el.offsetWidth, el.offsetHeight];
+      const [w, h] = wh;
+      if (!w) continue;
+      const gap = l.id === primaryId ? 14 : 12;
+      const vg = gap + 3; // vertical slots clear the labels placed beside neighbouring markers
+      const slots: [number, number][] = [
+        [gap, -h / 2],
+        [-gap - w, -h / 2],
+        [-w / 2, -h - vg],
+        [-w / 2, vg],
+        [gap - 4, -h - vg + 2],
+        [gap - 4, vg - 2],
+        [-w - gap + 4, -h - vg + 2],
+        [-w - gap + 4, vg - 2],
+      ];
+      for (const [dx, dy] of slots) {
+        const b: Box = [x + dx - 1, y + dy - 1, x + dx + w + 1, y + dy + h + 1];
+        if (b[0] < 4 || b[2] > W - 4 || b[1] < top || b[3] > bottom) continue;
+        if (placed.some((o) => o.id !== l.id && hit(b, o.b))) continue;
+        placed.push({ b, id: l.id });
+        shown[l.id] = [dx, dy];
+        count++;
+        break;
+      }
     }
     for (const l of items) {
       const el = labelEls.current[l.id];
       if (!el) continue;
-      const on = shown.has(l.id) && !(showCard && l.id === primaryId);
+      const s = shown[l.id];
+      const on = !!s && !(showCard && l.id === primaryId);
+      if (s) el.style.transform = `translate(${Math.round(s[0])}px, ${Math.round(s[1])}px)`;
       el.style.opacity = on ? "1" : "0";
       el.style.pointerEvents = on && interactive ? "auto" : "none";
       el.tabIndex = on && interactive ? 0 : -1;
+      el.setAttribute("aria-hidden", on ? "false" : "true");
     }
   });
 
@@ -338,48 +463,53 @@ function Markers({
         ))}
       </group>
 
-      {items.map((l, i) => {
+      {items.map((l) => {
         const isPrimary = l.id === primaryId;
-        const planned = l.status !== "existing";
-        const show = interactive || visible.includes(l.id) || isPrimary || selected === l.id;
-        const sizeMul = isPrimary ? 1.9 : l.markerSize === "sm" ? 0.8 : l.markerSize === "lg" ? 1.3 : 1;
+        const full = isFull(l.id);
+        const d = dotStyle(l, isPrimary, full);
+        const active = !isPrimary && (l.id === focus || l.id === selected) && full;
+        const chip = chipFor(l, mobile);
+        const strong = isPrimary || l.id === focus || l.id === selected;
         return (
-          <group key={l.id} position={l.p}>
-            <mesh visible={show && !planned} ref={(m) => void (dots.current[i] = m)}>
-              <sphereGeometry args={[sizeMul, 14, 14]} />
-              <meshBasicMaterial color={isPrimary ? GOLD : l.markerColor || "#EAE8E1"} toneMapped={false} />
-            </mesh>
-            {/* Html stays mounted (unmounting inside the R3F loop races React); visibility handled by the collision pass. */}
-            <Html center={false} portal={portal} zIndexRange={[40, 0]} style={{ transform: "translate(7px,-50%)", visibility: show ? "visible" : "hidden" }}>
+          <Html key={l.id} position={l.p} center={false} portal={portal} zIndexRange={isPrimary ? [48, 0] : active ? [46, 0] : [40, 0]} style={{ pointerEvents: "none" }}>
+            <div className="relative h-0 w-0">
+              {active && <span className="gp-ping" aria-hidden />}
+              <span className={`absolute left-0 top-0 block -translate-x-1/2 -translate-y-1/2 rounded-full transition-all duration-500 ${d.cls}`} style={d.style} aria-hidden>
+                {d.indicative && <span className="absolute left-1/2 top-1/2 block h-[4px] w-[4px] -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ background: l.category === "cpec" || l.kind === "industrial" ? "#D6BD8E" : "#EFEDE6" }} />}
+              </span>
+              {/* Html stays mounted (unmounting inside the R3F loop races React); the placement pass sets position + opacity. */}
               <button
                 type="button"
+                data-loc-label={l.id}
                 ref={(el) => void (labelEls.current[l.id] = el)}
                 onClick={(e) => {
                   e.stopPropagation();
                   onSelect(l.id);
                 }}
                 onPointerDown={(e) => e.stopPropagation()}
-                className="group flex items-center gap-1.5 whitespace-nowrap text-left opacity-0 transition-opacity duration-500"
+                className={`group absolute left-0 top-0 flex items-center gap-1.5 whitespace-nowrap rounded-[3px] border px-[7px] py-[4px] text-left font-mono uppercase leading-none opacity-0 shadow-[0_2px_12px_rgba(4,12,22,0.5)] transition-opacity duration-500 ${
+                  isPrimary
+                    ? "border-gold/60 bg-ink/90 text-[11px] font-medium tracking-[0.2em] text-gold"
+                    : strong
+                      ? "border-gold/45 bg-ink/88 text-[10px] tracking-[0.13em] text-bone"
+                      : "border-bone/15 bg-ink/80 text-[10px] tracking-[0.12em] text-bone/95"
+                } ${interactive ? "hover:border-gold/60 hover:text-gold" : ""}`}
+                style={{ transform: "translate(10px,-50%)" }}
                 aria-label={`Show details for ${l.name}`}
+                aria-hidden
                 tabIndex={-1}
               >
-                {planned && <span className="-ml-3 block h-[7px] w-[7px] shrink-0 rounded-full border border-dashed" style={{ borderColor: GOLD }} />}
-                <span
-                  className={`font-mono uppercase ${isPrimary ? "text-[11px] font-medium tracking-[0.2em] text-gold" : `text-[9.5px] tracking-[0.14em] ${selected === l.id ? "text-gold" : "text-bone/85"}`} ${interactive ? "group-hover:text-gold" : ""}`}
-                  style={{ textShadow: "0 1px 6px rgba(7,19,33,.95)" }}
-                >
-                  {l.short ?? l.name}
-                  {planned && <span className="ml-1 normal-case tracking-normal text-mist">({l.status === "planned" ? "planned" : "in development"})</span>}
-                </span>
+                {l.short || l.name}
+                {chip && <span className="normal-case tracking-normal text-[9.5px] text-gold/90">{chip}</span>}
               </button>
-            </Html>
-          </group>
+            </div>
+          </Html>
         );
       })}
 
       {/* Floating information card for the primary location */}
       <Html position={primary.p} portal={portal} zIndexRange={[50, 0]} style={{ pointerEvents: showCard ? "auto" : "none", opacity: showCard ? 1 : 0, transition: "opacity .7s cubic-bezier(.22,1,.36,1)", transform: "translate(18px,-100%)" }}>
-        <div className="w-[260px] border border-gold/30 bg-ink/88 p-4 shadow-[0_20px_60px_rgba(0,0,0,0.35)] backdrop-blur-md">
+        <div data-corridor-obstacle className="w-[260px] border border-gold/30 bg-ink/88 p-4 shadow-[0_20px_60px_rgba(0,0,0,0.35)] backdrop-blur-md">
           <p className="t-label !text-[9px] text-gold">Primary location</p>
           <p className="mt-2 font-display text-2xl font-light tracking-[0.04em] text-bone">{primary.name.toUpperCase()}</p>
           <p className="text-sm text-bone/75">At the Centre of Connectivity.</p>
@@ -403,7 +533,163 @@ function Markers({
   );
 }
 
+/**
+ * Location areas on the terrain. A verified boundary (Admin → location → Boundary) is drawn as an outline + soft fill.
+ * Without one, a location with an official area figure and an approximate position (e.g. Dhabeji SEZ, the BYD plant)
+ * gets a dashed circle of the same area around its indicative marker — labelled "indicative", never presented as a
+ * boundary. Shown while the chapter names the location (always in interactive mode); the focus location pulses.
+ */
+function Areas({ region, locations, active, focus, interactive }: { region: RegionData; locations: GeoLocation[]; active: string[]; focus: string; interactive: boolean }) {
+  const data = useMemo(
+    () =>
+      locations.flatMap((l) => {
+        const highlight = l.category === "cpec" || l.kind === "industrial";
+        const color = highlight ? AREA_GOLD : "#EFEDE6";
+        if (l.boundary && l.boundary.length && l.boundary[0].length > 3) {
+          const rings = l.boundary.map((ring) => ring.map(([lng, lat]) => region.toWorld(lng, lat, 0.06)));
+          const fills = rings.map((r) => {
+            const shape = new THREE.Shape(r.map((p) => new THREE.Vector2(p.x, -p.z)));
+            const geo = new THREE.ShapeGeometry(shape);
+            geo.rotateX(-Math.PI / 2);
+            return { geo, y: Math.max(...r.map((p) => p.y)) + 0.02 };
+          });
+          return [{ id: l.id, rings, fills, dashed: false, color }];
+        }
+        if (l.precision !== "approximate" || !l.area || !SQM_PER[l.area.unit]) return [];
+        const rKm = Math.sqrt((l.area.value * SQM_PER[l.area.unit]) / Math.PI) / 1000;
+        if (rKm / KM_PER_UNIT < 0.05) return [];
+        const ring: THREE.Vector3[] = [];
+        for (let i = 0; i <= 72; i++) {
+          const a = (i / 72) * Math.PI * 2;
+          ring.push(region.toWorld(l.lng + (Math.cos(a) * rKm) / (111.32 * Math.cos(l.lat * D2R)), l.lat + (Math.sin(a) * rKm) / 110.57, 0.06));
+        }
+        const shape = new THREE.Shape(ring.map((p) => new THREE.Vector2(p.x, -p.z)));
+        const geo = new THREE.ShapeGeometry(shape);
+        geo.rotateX(-Math.PI / 2);
+        return [{ id: l.id, rings: [ring], fills: [{ geo, y: Math.max(...ring.map((p) => p.y)) + 0.02 }], dashed: true, color }];
+      }),
+    [region, locations]
+  );
+  useEffect(() => () => data.forEach((z) => z.fills.forEach((f) => f.geo.dispose())), [data]);
+  const lines = useRef<Record<string, (Line2 | null)[]>>({});
+  const under = useRef<Record<string, (Line2 | null)[]>>({});
+  const mats = useRef<Record<string, (THREE.MeshBasicMaterial | null)[]>>({});
+  useFrame((state, dt) => {
+    const k = 1 - Math.exp(-safeDt(dt) * 4);
+    const pulse = 0.75 + 0.25 * Math.sin(state.clock.elapsedTime * 2.4);
+    for (const z of data) {
+      const on = interactive || active.includes(z.id) || z.id === focus;
+      const f = z.id === focus && !interactive ? pulse : 1;
+      const lineOp = on ? 1 * f : 0;
+      const fillOp = on ? 0.3 * f : 0;
+      for (const [list, target] of [
+        [lines.current[z.id], lineOp],
+        [under.current[z.id], lineOp * 0.45],
+      ] as const)
+        (list ?? []).forEach((l) => {
+          if (!l) return;
+          const m = l.material as THREE.Material & { opacity: number };
+          m.opacity += (target - m.opacity) * k;
+          l.visible = m.opacity > 0.005;
+        });
+      (mats.current[z.id] ?? []).forEach((m) => m && (m.opacity += (fillOp - m.opacity) * k));
+    }
+  });
+  return (
+    <group>
+      {data.map((z) => (
+        <group key={z.id}>
+          {/* dark underlay keeps the outline legible on bright desert sand */}
+          {z.rings.map((ring, i) => (
+            <Line key={`u${i}`} ref={(l) => void ((under.current[z.id] ??= [])[i] = l as Line2 | null)} points={ring} color="#071321" lineWidth={4.2} transparent opacity={0} />
+          ))}
+          {z.rings.map((ring, i) => (
+            <Line
+              key={i}
+              ref={(l) => void ((lines.current[z.id] ??= [])[i] = l as Line2 | null)}
+              points={ring}
+              color={z.color}
+              lineWidth={2.2}
+              transparent
+              opacity={0}
+              dashed={z.dashed}
+              dashSize={0.09}
+              gapSize={0.06}
+            />
+          ))}
+          {z.fills.map((f, i) => (
+            <mesh key={i} geometry={f.geo} position={[0, f.y, 0]} renderOrder={2}>
+              <meshBasicMaterial ref={(m) => void ((mats.current[z.id] ??= [])[i] = m)} color={z.color} transparent opacity={0} depthWrite={false} side={THREE.DoubleSide} toneMapped={false} />
+            </mesh>
+          ))}
+        </group>
+      ))}
+    </group>
+  );
+}
+
 /* ------------------------------ director ------------------------------ */
+
+/** Mobile (portrait) camera: wider field of view, and the map's centre raised above the chapter bottom sheet. */
+const MOBILE_FOV = 44;
+const MOBILE_SHIFT = 0.12;
+const fitCam = new THREE.PerspectiveCamera();
+const ndc = [
+  [-1, -1],
+  [1, -1],
+  [1, 1],
+  [-1, 1],
+  [0, 1],
+] as const;
+const ray = new THREE.Vector3();
+
+/**
+ * Keeps a keyframe's view on the satellite terrain: the ground footprint of the view frustum must stay inside the
+ * terrain frame (no empty background around the map). First slides the target, then moves the camera closer. The
+ * camera direction (tilt / rotation) is unchanged, so the chapter's composition is preserved.
+ */
+function fitToTerrain(base: { pos: THREE.Vector3; target: THREE.Vector3 }, aspect: number, fov: number, shift: number) {
+  const target = base.target.clone();
+  const dir = base.pos.clone().sub(base.target);
+  fitCam.fov = fov;
+  fitCam.aspect = aspect;
+  fitCam.near = 0.1;
+  fitCam.far = 2000;
+  if (shift) fitCam.setViewOffset(1000 * aspect, 1000, 0, 1000 * shift, 1000 * aspect, 1000);
+  else fitCam.clearViewOffset();
+  fitCam.updateProjectionMatrix();
+  const hw = (projector.width / 2) * 0.985;
+  const hh = (projector.height / 2) * 0.985;
+  for (let it = 0; it < 40; it++) {
+    fitCam.position.copy(target).add(dir);
+    fitCam.lookAt(target);
+    fitCam.updateMatrixWorld();
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, horizon = false;
+    for (const [x, y] of ndc) {
+      ray.set(x, y, 0.5).unproject(fitCam).sub(fitCam.position);
+      if (ray.y > -1e-3) {
+        horizon = true;
+        break;
+      }
+      const t = (target.y - fitCam.position.y) / ray.y;
+      const px = fitCam.position.x + ray.x * t;
+      const pz = fitCam.position.z + ray.z * t;
+      minX = Math.min(minX, px);
+      maxX = Math.max(maxX, px);
+      minZ = Math.min(minZ, pz);
+      maxZ = Math.max(maxZ, pz);
+    }
+    if (!horizon && minX >= -hw && maxX <= hw && minZ >= -hh && maxZ <= hh) break;
+    if (!horizon && maxX - minX <= 2 * hw && maxZ - minZ <= 2 * hh) {
+      target.x += minX < -hw ? -hw - minX : maxX > hw ? hw - maxX : 0;
+      target.z += minZ < -hh ? -hh - minZ : maxZ > hh ? hh - maxZ : 0;
+      continue;
+    }
+    if (dir.length() < 8) break;
+    dir.multiplyScalar(0.93);
+  }
+  return { pos: target.clone().add(dir), target };
+}
 
 function Director({
   region,
@@ -417,8 +703,10 @@ function Director({
   uniforms,
   onStage,
   resetIndex,
+  mobile = false,
 }: {
   resetIndex?: number;
+  mobile?: boolean;
   region: RegionData;
   keys: Keyframe[];
   progress: React.RefObject<number>;
@@ -430,9 +718,26 @@ function Director({
   uniforms: React.RefObject<TerrainUniforms | null>;
   onStage: (i: number) => void;
 }) {
-  const { camera } = useThree();
+  const { camera, size } = useThree();
   const controls = useRef<CameraControls>(null);
-  const cams = useMemo(() => keys.map((k) => camFor(region, k)), [region, keys]);
+  const portrait = mobile && size.width < size.height;
+  const aspect = size.width / Math.max(1, size.height);
+  const cams = useMemo(
+    () => keys.map((k) => (portrait ? fitToTerrain(camFor(region, k), aspect, MOBILE_FOV, MOBILE_SHIFT) : camFor(region, k))),
+    [region, keys, portrait, aspect]
+  );
+  // portrait story mode: wider lens + map centre raised above the bottom sheet (Html labels use the same projection)
+  useEffect(() => {
+    const cam = camera as THREE.PerspectiveCamera;
+    if (portrait && !interactive) {
+      cam.fov = MOBILE_FOV;
+      cam.setViewOffset(size.width, size.height, 0, size.height * MOBILE_SHIFT, size.width, size.height);
+    } else {
+      cam.fov = portrait ? MOBILE_FOV : 35;
+      cam.clearViewOffset();
+    }
+    cam.updateProjectionMatrix();
+  }, [camera, portrait, interactive, size.width, size.height]);
   const cur = useRef({ pos: cams[0].pos.clone(), target: cams[0].target.clone() });
   const last = useRef(-2);
   const goal = useMemo(() => ({ pos: new THREE.Vector3(), target: new THREE.Vector3() }), []);
@@ -540,8 +845,10 @@ function Scene(props: Props & { portal: React.RefObject<HTMLElement> }) {
   }, []);
   if (!region) return null;
   const k = props.keys[Math.min(props.keys.length - 1, Math.max(0, stage))];
-  const labels = props.mobile ? k.labels.slice(0, 4) : k.labels;
+  // regional overview chapters ("*" in their labels) and the closing stage represent every published location
+  const overview = k.overview || stage >= props.keys.length - 1;
   const focusPrimary = k.focus === props.primaryId || stage === 0;
+  const markerLocations = props.showMarkers === false && !props.interactive ? props.locations.filter((l) => l.id === props.primaryId) : props.locations;
   return (
     <>
       <RegionTerrain region={region} fog={FOG} uniformsRef={uniforms} segments={props.mobile ? 180 : 256} />
@@ -549,16 +856,20 @@ function Scene(props: Props & { portal: React.RefObject<HTMLElement> }) {
       <Zones region={region} layers={layers} opts={props.layerOpts ?? DEFAULT_OPTS} active={props.interactive ? INTERACTIVE_ZONES : k.zones} />
       <Route region={region} routeRef={routeRef} />
       <DistanceChips region={region} portal={props.portal} visible={!props.interactive && k.route >= 1 && stage === 3} />
+      <Areas region={region} locations={markerLocations} active={k.labels} focus={k.focus} interactive={props.interactive} />
       <Markers
         region={region}
-        locations={props.showMarkers === false && !props.interactive ? props.locations.filter((l) => l.id === props.primaryId) : props.locations}
+        locations={markerLocations}
         primaryId={props.primaryId}
-        visible={labels}
+        listed={k.labels}
+        overview={overview}
+        mobile={props.mobile}
+        maxLabels={props.mobile ? (overview ? 8 : 6) : overview ? 18 : 12}
         focus={k.focus}
         interactive={props.interactive}
         selected={props.selected}
         onSelect={(id) => props.onSelect(id)}
-        showCard={!props.mobile && ((props.interactive && props.selected === null) || (!props.interactive && focusPrimary && stage > 0))}
+        showCard={!props.mobile && ((props.interactive && props.selected === null) || (!props.interactive && focusPrimary && stage > 0 && !k.overview))}
         portal={props.portal}
       />
       <Director
@@ -570,6 +881,7 @@ function Scene(props: Props & { portal: React.RefObject<HTMLElement> }) {
         locations={props.locations}
         resetKey={props.resetKey}
         resetIndex={props.resetIndex}
+        mobile={props.mobile}
         routeRef={routeRef}
         uniforms={uniforms}
         onStage={(i) => {
@@ -599,7 +911,8 @@ export default function ConnectivityCanvas(props: Props) {
           <Scene {...props} portal={portal as React.RefObject<HTMLElement>} />
         </Suspense>
       </CanvasShell>
-      <div ref={portal} className="pointer-events-none absolute inset-0 overflow-hidden [&>div]:pointer-events-none [&_button]:pointer-events-auto" />
+      {/* isolate: marker/label z-indices stay inside the map, below the chapter panel and header */}
+      <div ref={portal} className="pointer-events-none absolute inset-0 isolate overflow-hidden [&>div]:pointer-events-none [&_button]:pointer-events-auto" />
     </div>
   );
 }

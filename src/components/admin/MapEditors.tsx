@@ -6,7 +6,7 @@ import { deleteLayer, deleteLocation, saveChapters, saveLocation, saveRoute, sav
 import { parseGeoJSON } from "@/lib/geometry";
 import GeoEditor from "./GeoEditor";
 
-const KINDS = ["city", "town", "port", "industrial", "energy", "coastal", "heritage", "airport", "railway", "highway", "agricultural"];
+const KINDS = ["city", "town", "port", "industrial", "energy", "coastal", "heritage", "airport", "railway", "highway", "agricultural", "landmark", "recreation"];
 const o = (xs: string[]) => xs.map((x) => ({ value: x, label: x.replace(/-/g, " ") }));
 const LAYER_CATEGORY_OPTIONS = [{ value: "existing", label: "Existing operational infrastructure" }, { value: "cpec", label: "Official CPEC project" }, { value: "supporting", label: "Regional supporting infrastructure" }, { value: "proposed", label: "Proposed / developing" }];
 
@@ -95,7 +95,7 @@ export function ChaptersEditor({ initial, locationIds, routeIds = [], zoneIds = 
         { name: "text", label: "Description", type: "textarea", rows: 2 },
         { name: "facts", label: "Facts (verified)", type: "stringList", max: 4 },
         { name: "focus_location_id", label: "Focus location", type: "select", options: [{ value: "", label: "—" }, ...locationIds.map((l) => ({ value: l, label: l }))] },
-        { name: "labels", label: "Visible labels (location ids)", type: "stringList", hint: locationIds.join(", ") },
+        { name: "labels", label: "Visible labels (location ids; add * to also label every other published location, e.g. a regional overview)", type: "stringList", hint: ["*", ...locationIds].join(", ") },
         { name: "routes", label: "Emphasised routes (route ids — animated routes draw in)", type: "stringList", max: 20, hint: routeIds.join(", ") || "n5, m9, ml1" },
         { name: "zones", label: "Highlighted zones (zone kinds or zone ids)", type: "stringList", max: 30, hint: ["industrial", "port", "energy", "wind", "heritage", ...zoneIds].join(", ") },
         { name: "target_lng", label: "Camera target longitude", type: "number", step: 0.001 },

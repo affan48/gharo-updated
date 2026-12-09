@@ -616,7 +616,7 @@ export const defaultChapters: Chapter[] = [
     text: "Cultivated plains to the south and east, the creek to the west, Dhabeji and Gujjo along the highway.",
     facts: ["Gharo Creek — Indus-delta tidal channel", "Taluka Mirpur Sakro"],
     targetLng: 67.6, targetLat: 24.73, distance: 46, polar: 42, azimuth: -6, mobileDistance: 60, route: 0,
-    labels: ["gharo", "gharo-creek", "dhabeji", "gujjo", "mirpur-sakro"], zones: [], focusLocationId: "gharo",
+    labels: ["gharo", "gharo-creek", "dhabeji", "gujjo", "mirpur-sakro", "cafe-imran", "big-tree-farmhouse"], zones: [], focusLocationId: "gharo",
   },
   {
     n: "03",
@@ -624,15 +624,20 @@ export const defaultChapters: Chapter[] = [
     text: "N-5 connects Gharo with Dhabeji, Karachi and Thatta, providing a major regional route for commercial transport, industrial movement and agricultural distribution.",
     facts: [`Quaidabad → Thatta ≈ ${totalKm} km along the mapped N-5`, `Gharo → Thatta ≈ ${legKm("gharo", "thatta")} km`, `Gharo → Dhabeji ≈ ${legKm("dhabeji", "gharo")} km`],
     targetLng: 67.5, targetLat: 24.79, distance: 78, polar: 44, azimuth: 0, mobileDistance: 100, route: 1,
-    labels: ["gharo", "karachi", "dhabeji", "gujjo", "thatta", "n5"], zones: [], focusLocationId: "gharo",
+    labels: ["gharo", "karachi", "dhabeji", "gujjo", "thatta", "n5", "cafe-imran", "big-tree-farmhouse", "arabian-sea-country-club"], zones: [], focusLocationId: "gharo",
   },
   {
     n: "04",
     title: "Industrial Connectivity",
     text: "The region includes established industrial areas and developing manufacturing projects. Their relevance depends on actual operations, infrastructure and business demand.",
-    facts: ["Dhabeji SEZ: 1,530-acre project allocation (SEZMC / CPEC)", "Groundbreaking 15 July 2023 — development in progress", "Official SEZ boundary not yet published in open data"],
+    facts: [
+      "Dhabeji SEZ: 1,530-acre project allocation (SEZMC / CPEC)",
+      "Groundbreaking 15 July 2023 — development in progress",
+      "BYD–Mega Motor NEV plant at Gharo: under construction (STZA)",
+      "SEZ boundary and BYD site not published — markers are indicative",
+    ],
     targetLng: 67.53, targetLat: 24.79, distance: 22, polar: 50, azimuth: 14, mobileDistance: 30, route: 1,
-    labels: ["gharo", "dhabeji", "dhabeji-sez", "dhabeji-station"], zones: ["industrial"], focusLocationId: "dhabeji-sez",
+    labels: ["gharo", "dhabeji", "dhabeji-sez", "dhabeji-station", "byd-plant"], zones: ["industrial"], routes: ["n5-dhabeji-gharo", "n5"], focusLocationId: "dhabeji-sez",
   },
   {
     n: "05",
@@ -640,7 +645,7 @@ export const defaultChapters: Chapter[] = [
     text: "Port Qasim is an established maritime and industrial hub. Businesses evaluating sites in the wider corridor should consider actual transport routes, travel costs and operational requirements.",
     facts: [`Gharo → Port Qasim turn-off ≈ ${legKm("port-qasim", "gharo")} km via N-5`, "Port Qasim Authority — Qasim International Container Terminal", "Dhabeji SEZ–Port Qasim access road: planned"],
     targetLng: 67.42, targetLat: 24.8, distance: 40, polar: 46, azimuth: -10, mobileDistance: 56, route: 1,
-    labels: ["gharo", "port-qasim", "steel-mills", "bin-qasim-industrial", "dhabeji"], zones: ["port", "industrial", "energy"], focusLocationId: "port-qasim",
+    labels: ["gharo", "port-qasim", "steel-mills", "bin-qasim-industrial", "dhabeji", "arabian-sea-country-club"], zones: ["port", "industrial", "energy"], focusLocationId: "port-qasim",
   },
   {
     n: "06",
@@ -656,7 +661,7 @@ export const defaultChapters: Chapter[] = [
     text: "Karachi to the west, Thatta to the east, the delta coast to the south — with Gharo between them.",
     facts: ["M-9 Motorway — regional context to the north", "Keti Bandar — Indus-delta coast"],
     targetLng: 67.55, targetLat: 24.7, distance: 108, polar: 36, azimuth: -4, mobileDistance: 140, route: 1,
-    labels: ["gharo", "karachi", "port-qasim", "dhabeji", "thatta", "jhimpir", "keti-bandar", "m9"], zones: ["port", "industrial", "wind"], focusLocationId: "gharo",
+    labels: ["gharo", "karachi", "port-qasim", "dhabeji", "thatta", "jhimpir", "keti-bandar", "m9", "*"], zones: ["port", "industrial", "wind"], focusLocationId: "gharo",
   },
   {
     n: "08",
@@ -678,8 +683,8 @@ export const defaultChapters: Chapter[] = [
       "N-5 National Highway and M-9 motorway links",
     ],
     targetLng: 67.46, targetLat: 24.8, distance: 64, polar: 42, azimuth: -8, mobileDistance: 86, route: 1,
-    labels: ["gharo", "dhabeji-sez", "port-qasim", "bin-qasim-industrial", "steel-mills", "dhabeji-station", "gharo-station", "m9"],
-    zones: ["industrial", "port", "port-qasim-coal-power"], routes: ["ml1", "n5", "m9"], focusLocationId: "dhabeji-sez",
+    labels: ["gharo", "dhabeji-sez", "byd-plant", "port-qasim", "bin-qasim-industrial", "steel-mills", "dhabeji-station", "gharo-station", "m9"],
+    zones: ["industrial", "port", "port-qasim-coal-power"], routes: ["ml1", "n5", "m9", "n5-dhabeji-gharo"], focusLocationId: "dhabeji-sez",
   },
 ].map((c, i) => chapterSchema.parse({ ...c, id: `chapter-${c.n}`, position: i }));
 

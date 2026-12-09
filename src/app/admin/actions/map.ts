@@ -19,7 +19,7 @@ const locationSchema = z
     id,
     name: z.string().trim().min(2).max(120),
     short: z.string().max(40).default(""),
-    kind: z.enum(["city", "town", "port", "industrial", "energy", "coastal", "heritage", "airport", "railway", "highway", "agricultural"]),
+    kind: z.enum(["city", "town", "port", "industrial", "energy", "coastal", "heritage", "airport", "railway", "highway", "agricultural", "landmark", "recreation"]),
     lat: z.coerce.number().min(-90).max(90),
     lng: z.coerce.number().min(-180).max(180),
     summary: z.string().max(1200).default(""),

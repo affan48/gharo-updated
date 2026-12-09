@@ -5,6 +5,7 @@
 import roadsJson from "@/data/geo/roads.json";
 import zonesJson from "@/data/geo/zones.json";
 import railJson from "@/data/geo/rail.json";
+import n5LinkJson from "@/data/geo/n5-dhabeji-gharo.json";
 
 /** cpec = official CPEC project · existing = operational · supporting = regional context · proposed = planned / developing */
 export type LayerCategory = "cpec" | "existing" | "supporting" | "proposed";
@@ -72,6 +73,29 @@ export function routeStyle(r: Pick<GeoRoute, "id" | "ref" | "category" | "mode" 
   return { color, dashed, width, opacity };
 }
 
+/**
+ * Existing N-5 carriageway between Dhabeji and Gharo (full-resolution OSM geometry, src/data/geo/n5-dhabeji-gharo.json).
+ * Drawn on (animated) in the Industrial and CPEC chapters: it is the verified road connection between the Dhabeji SEZ
+ * area (N-5 access 0.5 km per SEZMC) and Gharo, where the BYD–Mega Motor NEV plant is under construction (STZA).
+ * The plant's own access road is not drawn — its site and access road are not published.
+ */
+export const N5_INDUSTRIAL_LINK: GeoRoute = {
+  id: "n5-dhabeji-gharo",
+  ref: "N-5",
+  name: "N-5 · Dhabeji – Gharo industrial link",
+  status: "existing",
+  category: "existing",
+  mode: "road",
+  summary: `Existing N-5 National Highway between Dhabeji and Gharo (≈ ${n5LinkJson.km} km, OpenStreetMap). Connects the Dhabeji SEZ area (N-5 access 0.5 km, SEZMC) with Gharo, where the BYD–Mega Motor NEV plant is under construction (STZA). The plant's access road is not shown: its exact site is not published.`,
+  color: "#EED6A6",
+  width: 4,
+  dashed: false,
+  animated: true,
+  animMs: 2400,
+  source: n5LinkJson.source,
+  lines: [n5LinkJson.line as [number, number][]],
+};
+
 export const staticLayers = (): GeoLayers => ({
   routes: [
     ...roadsJson.roads.map(
@@ -108,6 +132,7 @@ export const staticLayers = (): GeoLayers => ({
       source: "https://www.openstreetmap.org/ (railway=rail, usage=main)",
       lines: railJson.lines as [number, number][][],
     },
+    N5_INDUSTRIAL_LINK,
   ],
   zones: zonesJson.zones.map(
     (z): GeoZone => ({

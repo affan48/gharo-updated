@@ -151,3 +151,34 @@ for (const m of migrations.slice(1)) {
   writeFileSync(`database/upgrades/${m}.sql`, up.join("\n"), "utf8");
   console.log(`✓ database/upgrades/${m}.sql`);
 }
+
+// ---- content-only release upgrade (no schema change) ----
+// A content release without a migration cannot ride on a migration file: installations that already applied the
+// newest migration would never import it again. This file carries ONLY the idempotent seed + guarded content
+// upgrade — no DDL, no migration record — so it is safe to import on any up-to-date installation, and again.
+const CONTENT_RELEASE = "20261209120000_regional_map_content";
+writeFileSync(
+  `database/upgrades/${CONTENT_RELEASE}.sql`,
+  [
+    "-- =====================================================================",
+    `-- Gharo Properties — content upgrade: ${CONTENT_RELEASE} (regional map update, no schema change)`,
+    "-- For an EXISTING database. Import AFTER every migration upgrade file is applied (newest: " + latest + ").",
+    "-- Adds: Café Imran, Big Tree Farmhouse, Arabian Sea Country Club and the BYD – Mega Motor NEV plant (indicative)",
+    "-- as map locations, the existing N-5 Dhabeji – Gharo route used by the Industrial / CPEC chapters, and the",
+    "-- chapter label / route / fact updates. Chapters are changed ONLY while they still hold the previous default",
+    "-- (admin edits are kept). New rows are inserted, never overwritten. Idempotent: safe to import more than once.",
+    "-- 1. BACK UP the database first (phpMyAdmin → Export).  2. phpMyAdmin → select the database → Import → this file.",
+    "-- Equivalent terminal method: npm run content:upgrade (preview), then npm run content:upgrade -- --apply",
+    "-- No DROP, no DELETE, no schema change.",
+    "-- =====================================================================",
+    "",
+    "SET NAMES utf8mb4;",
+    "SET time_zone = '+00:00';",
+    "SET FOREIGN_KEY_CHECKS = 0;",
+    ...seed,
+    "SET FOREIGN_KEY_CHECKS = 1;",
+    "",
+  ].join("\n"),
+  "utf8"
+);
+console.log(`✓ database/upgrades/${CONTENT_RELEASE}.sql (content only)`);

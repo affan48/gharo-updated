@@ -14,6 +14,7 @@ import { locations } from "../src/data/locations";
 import roadsJson from "../src/data/geo/roads.json";
 import zonesJson from "../src/data/geo/zones.json";
 import railJson from "../src/data/geo/rail.json";
+import { N5_INDUSTRIAL_LINK } from "../src/lib/geo-layers";
 
 import { sid } from "./seed-data-ids";
 import { contentUpgradeStatements } from "./content-upgrade";
@@ -284,6 +285,14 @@ export function seedStatements(mode: ListingMode = listingMode()): string[] {
       summary: "Existing Pakistan Railways main line through Bin Qasim, Gharo, Dhabeji and Jhimpir. Its upgrade (ML-1) is a proposed CPEC project; the line shown is the existing alignment.",
       animated: true, anim_ms: 2600, source_url: "https://www.openstreetmap.org/ (railway=rail, usage=main, operator Pakistan Railways)", verified_on: railJson.fetched,
       lines: railJson.lines, visible: true, status: "published", created_at: NOW, updated_at: NOW,
+    })
+  );
+  // existing N-5 Dhabeji – Gharo stretch, animated in the Industrial / CPEC chapters (2026-12-09 regional map update)
+  out.push(
+    insert("map_routes", {
+      id: N5_INDUSTRIAL_LINK.id, ref: N5_INDUSTRIAL_LINK.ref, name: N5_INDUSTRIAL_LINK.name, infra_status: "existing", category: "existing", mode: "road",
+      summary: N5_INDUSTRIAL_LINK.summary, color: N5_INDUSTRIAL_LINK.color, width: N5_INDUSTRIAL_LINK.width, animated: true, anim_ms: N5_INDUSTRIAL_LINK.animMs,
+      source_url: N5_INDUSTRIAL_LINK.source, verified_on: "2026-12-09", lines: N5_INDUSTRIAL_LINK.lines, visible: true, status: "published", created_at: NOW, updated_at: NOW,
     })
   );
   for (const z of zonesJson.zones)
